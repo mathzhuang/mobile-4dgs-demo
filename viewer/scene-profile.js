@@ -5,7 +5,7 @@ window.StaticSceneProfile = {
         const id = params.get('job');
         if (scene !== null) {
             const entry = window.demoScenes.find(item => item.id === scene);
-            if (id || !['photo','object'].includes(entry?.type)) throw Error('无效展示场景');
+            if (id || entry?.type !== 'photo') throw Error('无效展示场景');
             return this.load('./demo/scenes/' + scene, scene, {}, entry);
         }
         if (!id) return null;
@@ -24,10 +24,10 @@ window.StaticSceneProfile = {
         if ((demo ? m.scene_id : m.job_id) !== id || m.kind !== 'static' ||
             !Number.isInteger(m.gaussian_count) || m.gaussian_count < 1 || m.gaussian_count > 1500000 ||
             !Number.isSafeInteger(m.model_bytes)) throw Error('无效的静态场景');
-        if (demo?.type === 'object') {
-            if (m.format !== 'splat' || m.gaussian_count > 420000 || m.model_bytes !== 32*m.gaussian_count)
-                throw Error('无效的物体模型');
-            return {...m, headers, mobile:true, object:demo, point_budget:420000,
+        if (demo && m.format === 'splat') {
+            if (m.gaussian_count > 420000 || m.model_bytes !== 32*m.gaussian_count)
+                throw Error('无效的单图重建结果');
+            return {...m, headers, mobile:true, title:demo.title, point_budget:420000,
                     renderer_profile:'infini-static', camera_url:base+'/camera.json', model_url:base+'/mobile.splat'};
         }
         if (m.model_bytes < 56*m.gaussian_count || m.model_bytes > 56*m.gaussian_count + 8192)
@@ -47,7 +47,7 @@ window.StaticSceneProfile = {
             link.textContent=mobile ? '轻量版 · 切换高清' : '高清版 · 切换轻量';
             document.body.append(link);
         }
-        return {...m, mobile, object:null, gaussian_count:mobile ? m.mobile_count : m.gaussian_count,
+        return {...m, mobile, title:demo?.title, gaussian_count:mobile ? m.mobile_count : m.gaussian_count,
                 model_bytes:mobile ? 32*m.mobile_count : m.model_bytes, headers, scene_id:id, point_budget:1500000, renderer_profile:'infini-static',
                 camera_url:files+'/camera.json', model_url:files+(mobile?'/mobile.splat':'/model.ply')};
     },

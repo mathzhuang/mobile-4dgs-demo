@@ -1,0 +1,11 @@
+{
+  "scene_id": "panda",
+  "kind": "static",
+  "format": "splat",
+  "backend": "Depth Anything V2 Small",
+  "gaussian_count": 419492,
+  "width": 4482,
+  "height": 2969,
+  "model_bytes": 13423744,
+  "model_sha256": "98133752a7f492c3e10d8699d6ab83a5184b7e39d679189802b94fa0e41f6df6"
+}

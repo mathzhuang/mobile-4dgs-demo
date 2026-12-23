@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101114">
   <link rel="icon" href="data:,">
   <title>Splat Studio · Mobile 4DGS</title>
-  <link rel="stylesheet" href="./style.css?v=gallery1">
+  <link rel="stylesheet" href="./style.css?v=photo2">
 </head>
 <body>
   <header><div class="wrap bar">
@@ -23,6 +23,7 @@
       <iframe id="scene-frame" hidden title="交互场景" allow="fullscreen; xr-spatial-tracking"></iframe>
       <div class="overlay">
         <div class="tools">
+          <a id="render-preview" target="_blank" rel="noopener" hidden>查看重建图</a>
           <button class="circle" data-dialog="details" aria-label="场景信息" title="场景信息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4"/></svg></button>
           <a class="circle open-viewer" href="./viewer.html" target="_blank" rel="noopener" title="在新窗口打开" aria-label="在新窗口打开"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></a>
         </div>
@@ -93,7 +94,8 @@
     <h2 id="detail-title"></h2>
     <p id="engine"></p>
     <p id="credit" hidden>素材来源 · <a id="source" target="_blank" rel="noopener"></a>
-      <a id="license" target="_blank" rel="noopener" hidden>CC BY 2.0</a></p>
+      <a id="license" target="_blank" rel="noopener" hidden></a>
+      <a id="detail-preview" target="_blank" rel="noopener" hidden>查看重建图</a></p>
     <section class="metrics" aria-label="模型评估指标">
         <div class="metric"><span>PSNR</span><strong id="psnr">--</strong><small>dB</small></div>
         <div class="metric"><span>SSIM</span><strong id="ssim">--</strong></div>
@@ -115,7 +117,7 @@
     <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><div><h3>选择画质</h3><p>庭院和卧室右上角可切换画质。轻量版加载更快，高清版保留更多细节。切换后视角会复位。</p></div></article>
     <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><div><h3>拍摄与重建</h3><p>连接重建服务后，点「新建场景」拍照或上传。使用手机主摄，保持光线稳定，保留前后景层次。单张照片看不到的地方可能出现空洞。</p></div></article>
   </dialog>
-  <script src="./demo/scenes.js?v=2" defer></script>
-  <script src="./app.js?v=pages1" defer></script>
+  <script src="./demo/scenes.js?v=3" defer></script>
+  <script src="./app.js?v=photo2" defer></script>
 </body>
 </html>

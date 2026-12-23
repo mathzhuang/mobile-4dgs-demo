@@ -1,0 +1,11 @@
+{
+  "scene_id": "garden",
+  "kind": "static",
+  "format": "splat",
+  "backend": "Depth Anything V2 Small",
+  "gaussian_count": 419497,
+  "width": 4965,
+  "height": 3315,
+  "model_bytes": 13423904,
+  "model_sha256": "6ea678664b52dcc43a9de2fcdf8fcbf282ebf1003d05753893ff4b5b910613ed"
+}

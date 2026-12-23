@@ -1,8 +1,0 @@
-{
-  "scene_id": "fish",
-  "kind": "static",
-  "format": "splat",
-  "gaussian_count": 190000,
-  "model_bytes": 6080000,
-  "model_sha256": "a0c6e85bff85fe3c1de86aef7cad9f83bee310070cad19d3aaa9c0d82b3aabe9"
-}

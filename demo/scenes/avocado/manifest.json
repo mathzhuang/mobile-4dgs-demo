@@ -1,8 +1,0 @@
-{
-  "scene_id": "avocado",
-  "kind": "static",
-  "format": "splat",
-  "gaussian_count": 160000,
-  "model_bytes": 5120000,
-  "model_sha256": "0842285daa6c58e52f91faf1a278e3cbb4ec0a98a3df20c6d8df7021110506f8"
-}

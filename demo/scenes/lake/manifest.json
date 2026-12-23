@@ -1,0 +1,11 @@
+{
+  "scene_id": "lake",
+  "kind": "static",
+  "format": "splat",
+  "backend": "Depth Anything V2 Small",
+  "gaussian_count": 419628,
+  "width": 2048,
+  "height": 1536,
+  "model_bytes": 13428096,
+  "model_sha256": "9b2e0eecf52207869937d7f4c97f9ed3954403f6d791b5a5903eebf1a1b5668d"
+}

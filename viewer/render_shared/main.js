@@ -3049,12 +3049,9 @@ async function main() {
         viewerConfig.defaultModel = './demo/scenes/' + clip + '/model.comp';
     }
     if (sceneProfile) {
-        const object = sceneProfile.object;
-        document.body.style.background = object
-            ? 'radial-gradient(ellipse at 50% 35%, ' + object.backdrop + ', #151923 85%)'
-            : 'black';
+        document.body.style.background = 'black';
         document.body.dataset.infini = 'true';
-        document.title = (object?.title || 'InfiniSplat v1') + ' · 3DGS';
+        document.title = (sceneProfile.title || sceneProfile.backend || '单图重建') + ' · 3DGS';
         document.querySelector('#info h3').dataset.title = document.title;
     }
     const clampSceneTime = (value) => Math.max(0, Math.min(1, value));
@@ -4144,7 +4141,7 @@ async function main() {
         { passive: false },
     );
 
-    const limitedView = (sceneProfile && !sceneProfile.object) || camera.monocular_views;
+    const limitedView = sceneProfile || camera.monocular_views;
     const orbitGain = limitedView ? 0.5 : 5;
     const touchGain = limitedView ? 0.5 : 4;
     let startX, startY, down;

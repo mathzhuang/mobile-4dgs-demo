@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const galleryOnly = document.documentElement.hasAttribute('data-gallery');
 const stages = {
-  static: {validating:'校验照片', preprocessing:'读取图片与焦距', inference:'InfiniSplat v1 推理',
+  static: {validating:'校验照片', preprocessing:'读取图片与焦距', inference:'单图重建',
     exporting:'导出 3DGS', verifying:'验证模型和相机'},
   video: {validating:'校验视频', preprocessing:'提取视频帧', geometry:'估计相机与场景几何',
     initialization:'生成高斯初始化', training:'优化 4DGS 场景', exporting:'编码模型', verifying:'验证结果'},
@@ -37,7 +37,7 @@ function update() {
   $('submit-job').textContent = running ? '重建中…' : !ready ? (image ? '等待重建服务' : '视频重建未开启') : busy ? '上传中…' :
     image ? '开始单图重建' : demo ? '运行视频演示' : '开始 4DGS 重建';
   $('backend-note').textContent = image ?
-    '上传后生成可交互的 3DGS 场景，支持下载完整 PLY。' :
+    ready ? service.capabilities.static.engine + ' · 单张照片重建，支持下载完整 PLY。' : '单图重建服务尚未就绪。' :
     demo ? '演示任务返回 Coffee Martini 样例。' :
     !ready ? '视频重建服务尚未就绪。' : service.capabilities.video.monocular ?
     '单目 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。' : '视频上传后由 GPU 服务处理。';
@@ -192,7 +192,6 @@ const engines = {
   photo:'InfiniSplat v1 · 单张照片重建',
   multiview:'N3DV · 30,000 次迭代',
   clip:'单目视频 · 片段抽帧与动态高斯重建',
-  object:'纹理网格 · 表面采样生成 3DGS',
 };
 const small = matchMedia('(pointer:coarse), (max-width:760px)');
 let selected;
@@ -224,25 +223,27 @@ function selectScene(id, start = false) {
   for (const button of buttons) button.setAttribute('aria-pressed',button === active);
   document.querySelector('h1').textContent = $('current').textContent = $('detail-title').textContent = scene.title;
   $('format').textContent = isStatic ? '3DGS' : '4DGS';
-  $('scene-type').textContent = isStatic ? '静态场景' : '动态场景';
-  $('engine').textContent = engines[scene.type];
+  $('scene-type').textContent = isStatic ? '单图重建' : multiview ? '多机位训练' : '单目视频重建';
+  $('engine').textContent = scene.rendered
+    ? scene.backend + ' · CPU 单图重建，封面由高斯模型渲染'
+    : engines[scene.type];
+  for (const link of [$('render-preview'), $('detail-preview')]) {
+    link.hidden = !scene.rendered;
+    link.href = scene.cover;
+  }
   $('credit').hidden = !scene.credit;
   $('source').textContent = scene.credit || '';
   $('source').href = scene.source || '';
   $('license').hidden = !scene.license;
   $('license').href = scene.license || '';
+  $('license').textContent = scene.licenseLabel || 'CC BY 2.0';
   document.querySelector('.metrics').hidden = !multiview;
   document.querySelector('.model-metrics').hidden = multiview;
   if (!multiview) {
     $('points').textContent = (scene.gaussian_count/10000).toFixed(1)+' 万';
-    const details = {
-      photo:['原图尺寸', scene.width+'×'+scene.height, 'InfiniSplat v1'],
-      clip:['循环时长', scene.duration_seconds+' 秒', '单目视频'],
-      object:['环绕视角', '360°', '物体环绕'],
-    };
-    const [label, value, summary] = details[scene.type];
-    $('dimensions').previousElementSibling.textContent = label;
-    $('dimensions').textContent = value;
+    $('dimensions').previousElementSibling.textContent = isStatic ? '原图尺寸' : '循环时长';
+    $('dimensions').textContent = isStatic ? scene.width+'×'+scene.height : scene.duration_seconds+' 秒';
+    const summary = isStatic ? (scene.rendered ? 'Depth Anything V2' : 'InfiniSplat v1') : '单目视频';
     $('summary').textContent = summary + ' · ' + $('points').textContent + '高斯点';
     updateSize();
   } else $('summary').textContent = 'N3DV   ·   动态高斯重建';
@@ -305,8 +306,9 @@ async function loadExample(entry) {
   const clip = type === 'clip';
   if (m.scene_id !== id || m.kind !== (clip ? 'dynamic' : 'static')) throw Error('无效场景 ' + id);
   const url = viewerUrl + (clip ? '?clip=' : '?kind=static&scene=') + id;
-  const cover = base + (type === 'photo' ? '/cover.png' : '/cover.jpg');
-  return {...m, ...entry, cover, url};
+  const rendered = m.format === 'splat';
+  const cover = base + (clip || rendered ? '/cover.jpg' : '/cover.png');
+  return {...m, ...entry, cover, url, rendered};
 }
 Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
   for (const result of results) {
@@ -321,7 +323,8 @@ Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
     button.querySelector('img').src = scene.cover;
     button.querySelector('.flag').textContent = scene.kind === 'static' ? '3DGS' : '4DGS';
     button.querySelector('.caption').prepend(scene.title);
-    button.querySelector('.caption span').textContent = scene.kind === 'static' ? '静态' : '动态';
+    button.querySelector('.caption span').textContent = scene.kind === 'static' ? '单图重建' :
+      scene.type === 'clip' ? '单目视频' : '多机位训练';
     button.onclick = () => selectScene(scene.id,true);
     gallery.append(button);
   }

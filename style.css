@@ -30,7 +30,8 @@ main.wrap{padding:28px 0 max(46px,env(safe-area-inset-bottom))}
 .overlay{background:linear-gradient(180deg,#06081024 0%,transparent 25%,#0406080a 40%,#07090dbc 100%),linear-gradient(45deg,#07090d66,transparent 45%);border:1px solid #ffffff15;border-radius:inherit}
 .tools{position:absolute;right:22px;top:22px;gap:9px}
 .circle{width:40px;height:40px;justify-content:center;border-radius:50%;background:#202329;border:1px solid #ffffff14}
-.tools .circle{background:#080b1199;backdrop-filter:blur(16px);border-color:#ffffff30}
+.tools .circle,#render-preview{background:#080b1199;backdrop-filter:blur(16px);border-color:#ffffff30}
+#render-preview{border:1px solid #ffffff30;border-radius:24px;padding:0 15px;font-size:14px;line-height:38px}
 .hero-content{position:absolute;inset:auto clamp(26px,3vw,50px) clamp(30px,4vh,50px);align-items:flex-end;justify-content:space-between;gap:20px}
 h1{font-size:clamp(36px,3.8vw,60px);line-height:1.15;font-weight:600;letter-spacing:-.045em;margin:14px 0}
 .eyebrow{gap:10px;font-size:14px;color:#f2f5f4}
