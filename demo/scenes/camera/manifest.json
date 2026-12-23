@@ -1,0 +1,8 @@
+{
+  "scene_id": "camera",
+  "kind": "static",
+  "format": "splat",
+  "gaussian_count": 315000,
+  "model_bytes": 10080000,
+  "model_sha256": "3a2e209338baed9bded6e1bff721b925ddb42b617a9303776819d867274ce7ea"
+}

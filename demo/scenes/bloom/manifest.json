@@ -1,0 +1,8 @@
+{
+  "scene_id": "bloom",
+  "kind": "dynamic",
+  "duration_seconds": 4,
+  "gaussian_count": 346944,
+  "model_bytes": 13627037,
+  "model_sha256": "cbdd1a9b93bc7eeaa506672ce61b9a5c32252c1853b8dba3668a3cae0384c304"
+}

@@ -1,0 +1,8 @@
+{
+  "scene_id": "falls",
+  "kind": "dynamic",
+  "duration_seconds": 4,
+  "gaussian_count": 346944,
+  "model_bytes": 15473581,
+  "model_sha256": "f5e0810c923d839dc60442c90ca5f24d52027458daa5935dace8ff533494a3e1"
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html data-gallery lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0d110f">
+  <link rel="icon" href="data:,">
+  <title>Coffee Martini · Mobile 4DGS</title>
+  <link rel="stylesheet" href="./viewer/render_shared/viewer.css">
+  <link rel="stylesheet" href="./viewer/camera-controls.css?v=studio-2">
+  <style>
+    body { background: #0d110f; font-family: 'DM Sans', 'Segoe UI', sans-serif; text-shadow: none; }
+    #info { top: 17px; left: 18px; }
+    #info h3 { font-size: 0; }
+    #info h3::before { content: 'Coffee Martini'; color: #edf2ed; font-size: 14px; font-weight: 600; }
+    body[data-rotate]::after { content:'横屏查看更大画面'; position:fixed; bottom:19%; left:0; right:0; text-align:center; color:#b4beb5; font:13px system-ui; pointer-events:none; }
+    #quality-switch { position:fixed; z-index:50; top:16px; right:12px; color:#d4f3b1; text-decoration:none; font:12px system-ui; padding:11px; border-radius:8px; background:#101512cc; }
+    body[data-static] #fps { display: none; }
+    body[data-static] #info { background: #101512ad; border-radius: 8px; padding: 8px 12px; }
+    body[data-static] #info h3::before { content: '静态 3DGS'; }
+    body[data-infini] #info h3::before,
+    body[data-monocular] #info h3::before { content: attr(data-title); }
+    #reset-monocular { position:fixed; top:14px; right:14px; z-index:220; padding:11px 16px; color:#a8ffe6; background:#11151be0; border:1px solid #ffffff26; border-radius:12px; cursor:pointer; }
+    #split-info, #caminfo, #quality { color: #c5cec6; font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-shadow: 0 1px 4px #000; }
+    #message { color: #f08b79; font: 12px 'IBM Plex Mono', monospace; text-shadow: none; }
+    #dynamic-controls { right: 16px; bottom: 16px; left: 16px; justify-content: center; gap: 10px; padding: 10px 12px; border: 1px solid rgb(205 221 207 / 18%); background: rgb(16 22 18 / 86%); backdrop-filter: blur(12px); color: #e9eee9; text-shadow: none; }
+    #dynamic-play { min-height: 34px; min-width: 76px; border: 1px solid #546949; background: #283426; color: #c9eda0; font-size: 11px; }
+    #dynamic-time { min-width: 60px; flex: 1; accent-color: #a4d65e; }
+    #dynamic-time-label, #dynamic-loop-label { font: 10px 'IBM Plex Mono', monospace; }
+    #dynamic-loop-seconds { width: 54px; min-height: 30px; border: 1px solid #455146; background: #151b16; color: #eef3ee; }
+    @media (max-width: 540px) { #caminfo { top: 40px; } #quality { bottom: 72px; } #dynamic-controls { right: 8px; bottom: 8px; left: 8px; gap: 7px; padding: 8px; } #dynamic-loop-label { display: none; } }
+    #spinner .cube-wrapper, #spinner .cube, #quality, #caminfo { display:none }
+    #progress-panel{background:#15191cef;border:1px solid #ffffff20;padding:22px 24px;border-radius:18px;box-sizing:border-box}
+    #progress-label{font:500 13px/1.6 system-ui;color:white}
+    #progress-track{height:4px;border:0;background:#ffffff24}
+    #progress{background:#91f1d6}
+    body[data-static] #info,#quality-switch,#dynamic-controls,#static-navigation .navigation-toolbar{
+      background:#11151be0;border:1px solid #ffffff26;border-radius:14px;backdrop-filter:blur(16px)}
+    #quality-switch {color:#a8ffe6;right:14px;padding:13px;z-index:220}
+    #static-navigation .navigation-toolbar{gap:4px;padding:5px}
+    #static-navigation button{background:transparent;border:0;border-radius:10px;min-height:42px;padding:0 15px;font:500 14px system-ui}
+    #static-navigation button[aria-pressed=true],#dynamic-play{background:#91f1d6;color:#10251f;border:0}
+    #dynamic-play{border-radius:8px;min-height:38px;font-size:14px}
+    #dynamic-time{accent-color:#91f1d6}
+    #static-navigation .navigation-status{font-size:12px;color:#c0c9cc;padding:0 6px 4px}
+    #static-navigation[data-mode=orbit] .navigation-status{display:none}
+    @media(max-width:550px),(max-height:480px){
+      body[data-static] #info{display:none}
+      #quality-switch{top:max(9px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+      #static-navigation .navigation-toolbar{bottom:max(8px,env(safe-area-inset-bottom))}
+      #static-navigation button{padding:0 12px}
+      #static-navigation[data-mode] .navigation-hint{display:none}
+      #static-navigation .navigation-stick{bottom:92px;left:max(12px,env(safe-area-inset-left))}
+    }
+  </style>
+  <script>
+    window.FLUX_GS_CONFIG = {
+      defaultModel: './demo/comp.json',
+      modelBaseUrl: new URL('./', location.href).href,
+      cameraUrl: './demo/camera.json',
+      dynamicLoopSeconds: 10,
+      dynamicSortFps: 10,
+      smoothDynamicPlayback: true,
+    };
+    if(new URLSearchParams(location.search).get('kind')==='static') {
+      document.title='静态 3DGS 场景';
+      document.addEventListener('DOMContentLoaded',()=>document.body.dataset.static='true');
+    }
+  </script>
+  <script src="./viewer/model-loader.js?v=performance-final-20261209" defer></script>
+  <script src="./viewer/static-sort-scheduler.js?v=performance-final-20261209" defer></script>
+  <script src="./demo/scenes.js?v=2" defer></script>
+  <script src="./viewer/scene-profile.js?v=pages1" defer></script>
+  <script src="./viewer/static-float-target.js" defer></script>
+  <script src="./viewer/camera-controls.js?v=studio-2" defer></script>
+  <script src="./viewer/viewer-diagnostics.js?v=performance-final-20261209" defer></script>
+  <script src="./viewer/render_shared/main.js?v=pages1" defer></script>
+</head>
+<body></body>
+</html>

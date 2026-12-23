@@ -1,0 +1,18 @@
+window.demoScenes = [
+  {id:'courtyard', title:'ETH3D 庭院', type:'photo'},
+  {id:'room', title:'卧室', type:'photo'},
+  {id:'coffee', title:'Coffee Martini', type:'multiview'},
+  {id:'bloom', title:'花开一瞬', type:'clip', credit:'MDN · CC0',
+    source:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'},
+  {id:'falls', title:'峡谷飞瀑', type:'clip', credit:'Karkloof Falls · flowcomm',
+    source:'https://www.flickr.com/photos/flowcomm/53460015297/',
+    license:'https://creativecommons.org/licenses/by/2.0/'},
+  {id:'artemis', title:'火箭升空', type:'clip', credit:'Artemis I · NASA/Sam Lott',
+    source:'https://images.nasa.gov/details/Artemis%20I%20Launch%202022%20CU%20tracking%20from%20Press%20Site_compressed'},
+  {id:'camera', title:'复古相机', type:'object', backdrop:'#9e7754', credit:'Maximillan Kamps / UX3D · CC0',
+    source:'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AntiqueCamera'},
+  {id:'avocado', title:'牛油果', type:'object', backdrop:'#788c59', credit:'Microsoft · CC0',
+    source:'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Avocado'},
+  {id:'fish', title:'海鲈鱼', type:'object', backdrop:'#167383', credit:'Microsoft · CC0',
+    source:'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish'},
+];

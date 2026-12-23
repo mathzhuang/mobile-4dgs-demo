@@ -1,0 +1,1 @@
+{"kind": "static", "backend": "InfiniSplat v1 RGB", "model_bytes": 82964363, "gaussian_count": 1481500, "model_sha256": "60594291ae629d97d7b859560fe76c84d5c42493b83d800386af74a6ecc90b7d", "scene_id": "room", "width": 1024, "height": 576, "mobile_count": 420000}

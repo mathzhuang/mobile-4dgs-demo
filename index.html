@@ -1,0 +1,121 @@
+<!doctype html>
+<html data-gallery lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <link rel="icon" href="data:,">
+  <title>Splat Studio · Mobile 4DGS</title>
+  <link rel="stylesheet" href="./style.css?v=gallery1">
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a href="./" class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M20 3 36 12 20 21 4 12Z" fill="currentColor" stroke-width="1.3"/>
+      <path d="M4 19.5 20 28.5 36 19.5M4 27 20 36 36 27" stroke-width="3.1"/>
+    </svg>Splat Studio</a>
+    <div class="status"><i class="live-dot"></i><span id="backend-status">连接中</span></div>
+    <button class="guide-link" data-dialog="guide" aria-label="使用指南"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>使用指南</span></button>
+    <button class="primary" id="create" data-dialog="studio" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>新建场景</span></button>
+  </div></header>
+  <main class="wrap">
+    <section class="stage" aria-label="场景预览">
+      <iframe id="scene-frame" hidden title="交互场景" allow="fullscreen; xr-spatial-tracking"></iframe>
+      <div class="overlay">
+        <div class="tools">
+          <button class="circle" data-dialog="details" aria-label="场景信息" title="场景信息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4"/></svg></button>
+          <a class="circle open-viewer" href="./viewer.html" target="_blank" rel="noopener" title="在新窗口打开" aria-label="在新窗口打开"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></a>
+        </div>
+        <div class="hero-content">
+          <div><div class="eyebrow"><span id="format">3DGS</span><span id="scene-type">静态场景</span></div>
+          <h1>ETH3D 庭院</h1>
+          <div id="summary"></div></div>
+          <button type="button" id="play-demo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5m-9 5v10"/></svg><span>进入场景</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <div class="scene-bar" hidden>
+      <strong id="current"></strong>
+      <button data-dialog="details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4"/></svg><span>详情</span></button>
+      <a class="open-viewer" href="./viewer.html" target="_blank" rel="noopener" aria-label="在新窗口打开"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg><span>独立查看</span></a>
+      <button id="exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>退出</button>
+    </div>
+    <div class="library"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>场景库</h2>
+      <div class="pager"><span id="counter"></span><button class="circle" id="prev" aria-label="上一个场景"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button><button class="circle" id="next" aria-label="下一个场景"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>
+    </div>
+    <nav class="gallery" aria-label="切换示例场景"></nav>
+    <template id="scene-card">
+      <button class="card">
+        <span class="thumb"><img alt=""><span class="flag"></span><span class="chosen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span></span>
+        <span class="caption"><span></span></span>
+      </button>
+    </template>
+    <button id="job-shortcut" hidden data-dialog="studio"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+  </main>
+  <dialog id="studio" aria-label="新建场景">
+    <button class="circle close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <section class="upload-section">
+        <div class="section-title"><h2>新建场景</h2></div>
+        <form id="upload-form">
+          <div class="modes" role="group" aria-label="输入类型">
+            <button type="button" data-kind="static" aria-pressed="true">单张照片 · 3DGS</button>
+            <button type="button" data-kind="video" aria-pressed="false">视频 · 4DGS</button>
+          </div>
+          <img id="photo" hidden alt="待重建照片">
+          <label class="dropzone" for="video">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v3q0 2 2 2h14q2 0 2-2v-3M12 16V3m-5 5 5-5 5 5"/></svg>
+            <span class="drop-title">选择照片</span>
+            <span class="drop-note">JPG、PNG · 20 MB 以内</span>
+            <input id="video" type="file" accept="image/jpeg,image/png">
+          </label>
+          <label id="capture-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg>直接拍照
+            <input id="capture" type="file" accept="image/jpeg,image/png" capture="environment">
+          </label>
+          <div class="file-row" id="file-row" hidden><span id="file-name"></span><span id="file-size"></span><button type="button" id="remove" aria-label="移除文件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+          <button id="submit-job" class="submit-button" type="submit" disabled>选择文件后开始</button>
+        </form>
+        <p class="backend-note" id="backend-note">重建任务需要已配置的 GPU worker。当前页面仍可直接体验已训练场景的手机端渲染。</p>
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+      </section>
+
+      <section id="job-section" class="job-section" hidden>
+        <div class="section-title"><h2>任务进度</h2><button id="cancel" class="text-button" type="button">取消任务</button></div>
+        <div id="job-summary" class="job-summary"></div>
+        <ol id="job-events" class="job-events"></ol>
+        <a id="job-result" class="result-link" hidden href="#">查看重建结果 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        <button id="download" hidden type="button" class="text-button">下载完整 PLY</button>
+      </section>
+
+
+  </dialog>
+  <dialog id="details" aria-labelledby="detail-title">
+    <button class="circle close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="detail-title"></h2>
+    <p id="engine"></p>
+    <p id="credit" hidden>素材来源 · <a id="source" target="_blank" rel="noopener"></a>
+      <a id="license" target="_blank" rel="noopener" hidden>CC BY 2.0</a></p>
+    <section class="metrics" aria-label="模型评估指标">
+        <div class="metric"><span>PSNR</span><strong id="psnr">--</strong><small>dB</small></div>
+        <div class="metric"><span>SSIM</span><strong id="ssim">--</strong></div>
+        <div class="metric"><span>LPIPS</span><strong id="lpips">--</strong></div>
+      </section>
+
+      <section class="metrics model-metrics" hidden aria-label="场景模型信息">
+        <div class="metric"><span>高斯点数</span><strong id="points"></strong></div>
+        <div class="metric"><span>原图尺寸</span><strong id="dimensions"></strong></div>
+        <div class="metric"><span>模型大小</span><strong id="size"></strong></div>
+      </section>
+
+    <a class="result-link open-viewer" href="./viewer.html" target="_blank" rel="noopener">在新窗口打开<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+  </dialog>
+  <dialog id="guide" aria-label="使用指南">
+    <button class="circle close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2>使用指南</h2>
+    <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5m-9 5v10"/></svg><div><h3>浏览场景</h3><p>点击缩略图打开模型。拖动旋转，双指缩放。切换到自由探索后，用摇杆移动、滑动转头。迷失方向时点「复位」。</p></div></article>
+    <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><div><h3>选择画质</h3><p>庭院和卧室右上角可切换画质。轻量版加载更快，高清版保留更多细节。切换后视角会复位。</p></div></article>
+    <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><div><h3>拍摄与重建</h3><p>连接重建服务后，点「新建场景」拍照或上传。使用手机主摄，保持光线稳定，保留前后景层次。单张照片看不到的地方可能出现空洞。</p></div></article>
+  </dialog>
+  <script src="./demo/scenes.js?v=2" defer></script>
+  <script src="./app.js?v=pages1" defer></script>
+</body>
+</html>

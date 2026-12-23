@@ -1,0 +1,58 @@
+[
+  {
+    "id": 0,
+    "img_name": "avocado",
+    "static_3dgs": true,
+    "width": 1200,
+    "height": 800,
+    "fx": 900,
+    "fy": 900,
+    "cx": 600,
+    "cy": 400,
+    "znear": 0.01,
+    "zfar": 50,
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "gaussian_count": 160000,
+    "navigation": {
+      "version": 1,
+      "coordinate_frame": "initial_camera",
+      "units": "scene",
+      "local_aabb": {
+        "min": [
+          -8,
+          -8,
+          -3
+        ],
+        "max": [
+          8,
+          8,
+          11
+        ]
+      },
+      "speed": 0.2,
+      "max_pitch_degrees": 80,
+      "limit_orbit": false
+    }
+  }
+]

@@ -1,0 +1,20 @@
+#static-navigation[hidden] { display: none; }
+#static-navigation { position: fixed; inset: 0; pointer-events: none; z-index: 190; font: 12px system-ui, sans-serif; color: #f2f6f3; text-shadow: 0 1px 3px #000; }
+#static-navigation .navigation-toolbar { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 7px; width: max-content; max-width: calc(100% - 32px); border: 1px solid #ffffff40; border-radius: 12px; background: #15211dcc; pointer-events: auto; }
+#static-navigation button { min-height: 36px; padding: 5px 10px; border: 1px solid #ffffff50; border-radius: 7px; color: inherit; background: #20302ae6; touch-action: manipulation; cursor: pointer; }
+#static-navigation button[aria-pressed=true] { border-color: #beeba2; background: #3b563b; }
+#static-navigation .navigation-status { flex-basis: 100%; text-align: center; font-size: 11px; }
+#static-navigation .navigation-stick { display: none; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(112px, calc(env(safe-area-inset-bottom) + 100px)); width: 112px; height: 112px; border-radius: 50%; border: 1px solid #d7e9df88; background: #17272066; pointer-events: auto; touch-action: none; user-select: none; }
+#static-navigation .navigation-knob { position: absolute; left: 36px; top: 36px; width: 40px; height: 40px; border-radius: 50%; background: #dcebe199; pointer-events: none; }
+#static-navigation .navigation-stick[aria-disabled=true] { opacity: .35; }
+#static-navigation .navigation-hint { display: none; position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: 118px; text-align: right; line-height: 1.5; opacity: .8; max-width: 44%; }
+#static-navigation[data-mode=free] .navigation-hint { display: block; }
+canvas.static-free-look { touch-action: none; }
+@media (any-pointer: coarse) {
+  #static-navigation[data-mode=free] .navigation-stick { display: block; }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  #static-navigation .navigation-stick { bottom: 92px; width: 96px; height: 96px; }
+  #static-navigation .navigation-knob { left: 28px; top: 28px; }
+  #static-navigation .navigation-hint { bottom: 100px; }
+}

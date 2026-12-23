@@ -1,0 +1,8 @@
+{
+  "scene_id": "artemis",
+  "kind": "dynamic",
+  "duration_seconds": 4,
+  "gaussian_count": 346944,
+  "model_bytes": 12396303,
+  "model_sha256": "2396b1e577f06143ab72d3b219462c68ab90b3dc88da917f3ed3ee443d6e890c"
+}

@@ -1,0 +1,342 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const galleryOnly = document.documentElement.hasAttribute('data-gallery');
+const stages = {
+  static: {validating:'校验照片', preprocessing:'读取图片与焦距', inference:'InfiniSplat v1 推理',
+    exporting:'导出 3DGS', verifying:'验证模型和相机'},
+  video: {validating:'校验视频', preprocessing:'提取视频帧', geometry:'估计相机与场景几何',
+    initialization:'生成高斯初始化', training:'优化 4DGS 场景', exporting:'编码模型', verifying:'验证结果'},
+};
+const states = {queued:'排队中', running:'处理中', ready:'重建完成', failed:'重建失败', cancelled:'已取消'};
+let running = false;
+let kind = 'static', service = {}, busy = false, photoURL, job, timer;
+if (!galleryOnly) {
+  try { job = JSON.parse(sessionStorage.getItem('m4dgs-job')); } catch {}
+}
+function message(text, type = '') {
+  $('message').textContent = text;
+  $('message').className = 'message ' + type;
+}
+function update() {
+  const local = service.mode === 'gallery';
+  $('create').hidden = local || !service.mode;
+  document.querySelector('.upload-section').hidden = local;
+  const online = service.capabilities?.static?.ready || service.capabilities?.video?.ready;
+  document.querySelector('.live-dot').classList.toggle('ready', local || !!online);
+  if (local) {
+    $('backend-status').textContent = galleryOnly ? '在线浏览' : '本地浏览';
+    return;
+  }
+  const image = kind === 'static';
+  const ready = service.capabilities?.[kind]?.ready;
+  const demo = !image && service.mode === 'demo';
+
+  $('backend-status').textContent = online ? '重建服务在线' : service.mode ? '浏览模式' : '正在连接';
+  for (const el of document.querySelectorAll('#upload-form input,#remove,.modes button')) el.disabled = busy || running;
+  $('submit-job').disabled = running || busy || !ready || !selectedFile();
+  $('submit-job').textContent = running ? '重建中…' : !ready ? (image ? '等待重建服务' : '视频重建未开启') : busy ? '上传中…' :
+    image ? '开始单图重建' : demo ? '运行视频演示' : '开始 4DGS 重建';
+  $('backend-note').textContent = image ?
+    '上传后生成可交互的 3DGS 场景，支持下载完整 PLY。' :
+    demo ? '演示任务返回 Coffee Martini 样例。' :
+    !ready ? '视频重建服务尚未就绪。' : service.capabilities.video.monocular ?
+    '单目 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。' : '视频上传后由 GPU 服务处理。';
+}
+async function check() {
+  const initial = !service.mode;
+  try { service = await (await fetch('/readyz',{cache:'no-store'})).json(); }
+  catch { service = {}; }
+  if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready && service.capabilities?.video?.ready) {
+    document.querySelector('[data-kind="video"]').click();
+  }
+  update();
+}
+function selectedFile() { return $('video').files[0] || $('capture').files[0]; }
+$('capture').onchange = $('video').onchange = event => {
+  const other = event?.target === $('capture') ? 'video' : 'capture';
+  $(other).value = '';
+  const file = selectedFile();
+  document.querySelector('.drop-title').textContent = file ? '重新选择' : kind === 'static' ? '选择照片' : '选择场景视频';
+  if (!running) message('');
+  if (photoURL) URL.revokeObjectURL(photoURL);
+  $('photo').hidden = !(kind === 'static' && file);
+  if (!$('photo').hidden) $('photo').src = photoURL = URL.createObjectURL(file);
+  $('file-row').hidden = !file;
+  if (file) {
+    $('file-name').textContent = file.name;
+    $('file-size').textContent = (file.size/1048576).toFixed(2) + ' MB';
+  }
+  update();
+};
+const modes = document.querySelectorAll('.modes button');
+modes.forEach(b => b.onclick = () => {
+  if (kind === b.dataset.kind || busy) return;
+  kind = b.dataset.kind;
+  modes.forEach(el => el.setAttribute('aria-pressed', el === b));
+  const image = kind === 'static';
+
+  document.querySelector('.drop-title').textContent = image ? '选择一张照片' : '选择场景视频';
+  const limits = service.capabilities?.video;
+  document.querySelector('.drop-note').textContent = image ? 'JPG、PNG · 20 MB 以内' :
+    'MP4、MOV、WebM · 最长 ' + (limits?.max_seconds ?? 10) + ' 秒 · ' + Math.floor((limits?.max_bytes ?? 209715200)/1048576) + ' MB';
+  $('video').accept = image ? 'image/jpeg,image/png' : 'video/mp4,video/quicktime,video/webm,video/x-matroska';
+  $('capture-label').hidden = !image;
+  $('video').value = '';
+  $('video').onchange();
+});
+$('upload-form').onsubmit = async event => {
+  event.preventDefault();
+  const file = selectedFile();
+  if (!file || busy || running || !service.capabilities?.[kind]?.ready) return;
+  if (kind === 'static' && file.size > 20*1048576) return message('照片不能超过 20 MB','error');
+  if (kind === 'video' && file.size > service.capabilities.video.max_bytes) return message('视频超过大小限制，请压缩后上传。','error');
+  busy = true;
+  update();
+  message('正在上传…');
+  const body = new FormData();
+  body.append('kind', kind);
+  body.append(kind === 'static' ? 'image' : 'video', file);
+  try {
+    const response = await fetch('/api/jobs',{method:'POST',body});
+    const data = await response.json();
+    if (!response.ok) throw Error(data.detail || '上传失败');
+    job = data;
+    running = true;
+    try {
+      sessionStorage.setItem('m4dgs-job',JSON.stringify(job));
+      if(kind === 'static') sessionStorage.setItem('infini:'+job.job_id,job.token);
+    } catch {
+      message('浏览器限制了会话存储，请在此页面下载结果。','error');
+    }
+    message('上传成功，正在等待处理。','success');
+    $('job-result').hidden = $('download').hidden = true;
+    $('job-shortcut').hidden = true;
+    $('job-section').hidden = true;
+    void poll();
+  } catch(e) { message(e.message,'error'); }
+  finally { busy = false; update(); }
+};
+function request(j,path='',method='GET') {
+  return fetch('/api/jobs/'+j.job_id+path,{method,headers:{'X-Job-Token':j.token},cache:'no-store'});
+}
+async function poll() {
+  clearTimeout(timer);
+  const j = job;
+  if (!j?.job_id || !j.token) return;
+  try {
+    const response = await request(j);
+    const data = await response.json();
+    if(j !== job) return;
+    if(!response.ok) { running=false; update(); return message(data.detail || '任务不可用','error'); }
+    $('job-section').hidden = false;
+    const steps = stages[data.kind || 'video'];
+    const done = data.status === 'ready';
+    const terminal = done || ['cancelled','failed'].includes(data.status);
+    const first = $('job-shortcut').hidden;
+    running = !terminal;
+    update();
+    $('job-shortcut').hidden = false;
+    $('job-shortcut').querySelector('span').textContent = done ? '重建完成 · 查看结果' : '任务进度 · '+(states[data.status]||'处理中');
+    if ($('studio').open && (first || terminal)) requestAnimationFrame(()=>$('job-section').scrollIntoView({block:'nearest'}));
+    $('job-summary').textContent = terminal ? states[data.status] : [states[data.status],steps[data.stage]].filter(Boolean).join(' · ');
+    const index = Object.keys(steps).indexOf(data.stage);
+    $('job-events').replaceChildren(...Object.entries(steps).map(([stage,label],i)=>{
+      const item = document.createElement('li');
+      item.textContent = label;
+      item.className = done || i < index ? 'done' : data.status==='failed' && stage===data.stage ? 'failed' : '';
+      return item;
+    }));
+    $('cancel').hidden = terminal;
+    const image = data.kind === 'static';
+    $('download').hidden = !done || !image;
+    $('job-result').hidden = !done;
+    if(done) {
+      const url = name => '/api/jobs/'+j.job_id+'/artifacts/'+name+'?token='+encodeURIComponent(j.token);
+      $('job-result').href = '/viewer?' + new URLSearchParams(image ?
+        {kind:'static',job:j.job_id} : {url:url('model.comp'),cameraUrl:url('camera.json')});
+      message(image ? '模型已就绪，关闭标签页前请保存结果。' :
+        service.mode==='demo' ? '演示完成，返回 Coffee Martini 示例。' : '视频重建完成。','success');
+    } else if(terminal) message(data.error || states[data.status], 'error');
+    else timer = setTimeout(poll,image ? 400 : 1500);
+  } catch {
+    if(j===job) {
+      message('连接中断，正在重新读取任务…');
+      timer = setTimeout(poll,4000);
+    }
+  }
+}
+$('cancel').onclick = async () => {
+  try { await request(job,'/cancel','POST'); await poll(); }
+  catch { message('取消失败，请检查连接','error'); }
+};
+$('download').onclick = async () => {
+  const j = job;
+  $('download').disabled = true;
+  try {
+    const response = await request(j,'/artifacts/model.ply');
+    if(!response.ok) throw Error('下载失败');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = j.job_id+'.ply';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  } catch(e) { message(e.message,'error'); }
+  finally { $('download').disabled = false; }
+};
+const gallery = document.querySelector('.gallery');
+const stage = document.querySelector('.stage');
+const frame = $('scene-frame');
+const viewerUrl = document.querySelector('a.open-viewer').href;
+const scenes = {};
+const engines = {
+  photo:'InfiniSplat v1 · 单张照片重建',
+  multiview:'N3DV · 30,000 次迭代',
+  clip:'单目视频 · 片段抽帧与动态高斯重建',
+  object:'纹理网格 · 表面采样生成 3DGS',
+};
+const small = matchMedia('(pointer:coarse), (max-width:760px)');
+let selected;
+const available = () => [...gallery.children];
+const updateSize = () => {
+  const scene = scenes[selected];
+  if (!scene || selected === 'coffee') return;
+  const fast = scene.mobile_count && small.matches;
+  const size = fast ? scene.mobile_count * 32 : scene.model_bytes;
+  $('size').previousElementSibling.textContent = fast ? '轻量预览' : '完整模型';
+  $('size').textContent = (size / 1048576).toFixed(1)+' MiB';
+};
+small.addEventListener('change', updateSize);
+
+function selectScene(id, start = false) {
+  const scene = scenes[id];
+  const isStatic = scene.kind === 'static';
+  const multiview = scene.type === 'multiview';
+  const buttons = available();
+  const active = gallery.querySelector('[data-scene="'+id+'"]');
+  const number = n => String(n).padStart(2,'0');
+  $('counter').textContent = number(buttons.indexOf(active)+1)+' / '+number(buttons.length);
+  $('prev').disabled = $('next').disabled = buttons.length < 2;
+  if (id === selected && !frame.hidden && start) {
+    stage.scrollIntoView({block:'nearest'});
+    return;
+  }
+  selected = id;
+  for (const button of buttons) button.setAttribute('aria-pressed',button === active);
+  document.querySelector('h1').textContent = $('current').textContent = $('detail-title').textContent = scene.title;
+  $('format').textContent = isStatic ? '3DGS' : '4DGS';
+  $('scene-type').textContent = isStatic ? '静态场景' : '动态场景';
+  $('engine').textContent = engines[scene.type];
+  $('credit').hidden = !scene.credit;
+  $('source').textContent = scene.credit || '';
+  $('source').href = scene.source || '';
+  $('license').hidden = !scene.license;
+  $('license').href = scene.license || '';
+  document.querySelector('.metrics').hidden = !multiview;
+  document.querySelector('.model-metrics').hidden = multiview;
+  if (!multiview) {
+    $('points').textContent = (scene.gaussian_count/10000).toFixed(1)+' 万';
+    const details = {
+      photo:['原图尺寸', scene.width+'×'+scene.height, 'InfiniSplat v1'],
+      clip:['循环时长', scene.duration_seconds+' 秒', '单目视频'],
+      object:['环绕视角', '360°', '物体环绕'],
+    };
+    const [label, value, summary] = details[scene.type];
+    $('dimensions').previousElementSibling.textContent = label;
+    $('dimensions').textContent = value;
+    $('summary').textContent = summary + ' · ' + $('points').textContent + '高斯点';
+    updateSize();
+  } else $('summary').textContent = 'N3DV   ·   动态高斯重建';
+  for (const link of document.querySelectorAll('a.open-viewer')) link.href = scene.url;
+  stage.style.backgroundImage = 'url("'+scene.cover+'")';
+  frame.title = scene.title + ' ' + $('format').textContent;
+  $('play-demo').querySelector('span').textContent = isStatic ? '进入场景' : '播放场景';
+  document.querySelector('.overlay').hidden = start;
+  document.querySelector('.scene-bar').hidden = !start;
+  stage.classList.toggle('playing', start);
+  frame.hidden = !start;
+  if (start) {
+    frame.src = scene.url;
+    showStage();
+  } else {
+    frame.removeAttribute('src');
+  }
+}
+const shortScreen = matchMedia('(max-height:540px) and (orientation:landscape)');
+function showStage() {
+  requestAnimationFrame(() => {
+    if (!frame.hidden) stage.scrollIntoView({block:shortScreen.matches ? 'start' : 'nearest'});
+  });
+}
+shortScreen.addEventListener('change', showStage);
+$('exit').onclick = () => { selectScene(selected); $('play-demo').focus({preventScroll:true}); };
+$('play-demo').onclick = () => selectScene(selected,true);
+for (const [name, offset] of [['prev',-1],['next',1]]) $(name).onclick = () => {
+  const items = available();
+  if (items.length < 2) return;
+  const n = items.findIndex(b => b.dataset.scene === selected);
+  selectScene(items[(n+offset+items.length)%items.length].dataset.scene,!frame.hidden);
+};
+for (const button of document.querySelectorAll('[data-dialog]')) button.onclick = () => {
+  const dialog = $(button.dataset.dialog);
+  dialog.showModal();
+  dialog.scrollTop = button.id==='job-shortcut' ? dialog.scrollHeight : 0;
+};
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  dialog.onclick = e => {
+    const r = dialog.getBoundingClientRect();
+    if (e.target===dialog && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) dialog.close();
+  };
+}
+$('remove').onclick = () => {
+  $('video').value = '';
+  $('video').onchange();
+  $('video').focus();
+};
+
+
+async function loadExample(entry) {
+  const {id, type} = entry;
+  if (type === 'multiview') return {...entry, kind:'dynamic', cover:'./demo/coffee.jpg', url:viewerUrl};
+  const base = './demo/scenes/' + id;
+  const response = await fetch(base+'/manifest.json');
+  if (!response.ok) throw Error('无法读取场景 ' + id);
+  const m = await response.json();
+  const clip = type === 'clip';
+  if (m.scene_id !== id || m.kind !== (clip ? 'dynamic' : 'static')) throw Error('无效场景 ' + id);
+  const url = viewerUrl + (clip ? '?clip=' : '?kind=static&scene=') + id;
+  const cover = base + (type === 'photo' ? '/cover.png' : '/cover.jpg');
+  return {...m, ...entry, cover, url};
+}
+Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.warn(result.reason);
+      continue;
+    }
+    const scene = result.value;
+    scenes[scene.id] = scene;
+    const button = $('scene-card').content.firstElementChild.cloneNode(true);
+    button.dataset.scene = scene.id;
+    button.querySelector('img').src = scene.cover;
+    button.querySelector('.flag').textContent = scene.kind === 'static' ? '3DGS' : '4DGS';
+    button.querySelector('.caption').prepend(scene.title);
+    button.querySelector('.caption span').textContent = scene.kind === 'static' ? '静态' : '动态';
+    button.onclick = () => selectScene(scene.id,true);
+    gallery.append(button);
+  }
+  selectScene(scenes.courtyard ? 'courtyard' : 'coffee');
+  $('play-demo').disabled = false;
+});
+fetch(galleryOnly ? './demo/results.json' : '/api/demo').then(r=>r.json()).then(data=>{
+  const metrics = galleryOnly ? data.ours_30000 : data.metrics;
+  for (const id of ['psnr','ssim','lpips']) $(id).textContent = metrics[id.toUpperCase()].toFixed(id==='psnr'?2:3);
+}).catch(()=>{ console.warn('动态示例指标不可用'); });
+if (galleryOnly) {
+  service = {mode:'gallery'};
+  update();
+} else {
+  check();
+  setInterval(check,10000);
+  poll();
+}
