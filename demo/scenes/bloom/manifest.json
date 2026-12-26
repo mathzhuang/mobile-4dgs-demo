@@ -1,8 +1,12 @@
 {
   "scene_id": "bloom",
   "kind": "dynamic",
-  "duration_seconds": 4,
-  "gaussian_count": 346944,
-  "model_bytes": 13627037,
-  "model_sha256": "cbdd1a9b93bc7eeaa506672ce61b9a5c32252c1853b8dba3668a3cae0384c304"
+  "duration_seconds": 5.005,
+  "gaussian_count": 1200000,
+  "model_bytes": 51104716,
+  "model_sha256": "70a452d91ad9aadbac582eb95a8add640259605ca4e6449e0d84a3e861ec3b42",
+  "training_device": "cuda",
+  "training_steps": 40,
+  "loss_before": 0.02956649847328663,
+  "loss_after": 0.006798281334340572
 }

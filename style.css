@@ -82,7 +82,11 @@ article p{margin-top:5px;font-size:14px}
 .metric strong{font-size:17px;font-weight:550}
 .result-link{gap:10px;min-height:48px;font-size:15px}
 .modes{display:flex;border-radius:12px;background:#101114;padding:4px;margin:24px 0 16px}
-.modes button{flex:1;min-height:42px;font-size:14px;color:#aaaeb5;border-radius:9px}
+#key-field{display:flex;flex-direction:column;gap:7px;margin:14px 0;color:#c4c8ce;font-size:13px}
+#studio-key{box-sizing:border-box;width:100%;border-radius:10px;border:1px solid #44494e;background:#111316;color:white;font-size:16px;padding:12px;cursor:text}
+.modes button{flex:1;min-height:56px;font-size:14px;color:#aaaeb5;border-radius:9px}
+.modes small{display:block;margin-top:3px;font-size:11px;letter-spacing:.06em}
+.modes [aria-pressed=true] small{color:var(--mint)}
 .modes [aria-pressed=true]{background:#30343b;color:#fff}
 .stage-number{display:none}
 .dropzone,#capture-label{position:relative;border-radius:14px;cursor:pointer;gap:8px;justify-content:center}

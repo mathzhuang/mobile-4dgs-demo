@@ -1041,10 +1041,12 @@ function contractToUnisphereInPlace(x, y, z, out) {
         // M4GS rows are sorted by canonical time, so skip whole inactive groups.
         let start = 0, end = dynamicIds.length;
         if (timeSlices) {
-            const {frames, points} = timeSlices;
+            const {frames, points, offsets} = timeSlices;
             const t = dynamicTime * (frames - 1);
-            start = Math.max(0, Math.ceil(t - 2)) * points;
-            end = Math.min(frames, Math.floor(t + 2) + 1) * points;
+            const first = Math.max(0, Math.ceil(t - 2));
+            const after = Math.min(frames, Math.floor(t + 2) + 1);
+            start = offsets ? offsets[first] : first * points;
+            end = offsets ? offsets[after] : after * points;
         }
         for (let n = start; n < end; n++) {
             const i = dynamicIds[n];
@@ -1416,6 +1418,16 @@ function contractToUnisphereInPlace(x, y, z, out) {
             : (staticVisibleCount > 0
                 ? staticOrder.subarray(0, staticVisibleCount)
                 : dynamicOrder.subarray(0, dynamicVisibleCount));
+        // Front-to-back blending leaves only uncovered opacity for the donor
+        // layer. Keep the depth order within each layer even on camera pans.
+        if (timeSlices?.donors && needsMerge && streamsChanged) {
+            let visible = 0, hidden = 0;
+            for (const id of drawOrder) {
+                if (timeSlices.patchIds[id] & 0x40000000) timeSlices.donors[hidden++] = id;
+                else drawOrder[visible++] = id;
+            }
+            drawOrder.set(timeSlices.donors.subarray(0, hidden), visible);
+        }
         committedDrawCount = drawOrder.length;
         if (adaptiveSortEnabled && hasDynamicMotion) {
             // The cached order is committed at this time, and the tightest
@@ -2029,15 +2041,22 @@ function contractToUnisphere(x, y, z) {
         const frames = header.getUint32(8, true);
         const points = header.getUint32(12, true);
         const version = header.getUint32(4, true);
+        const indexed = version === 4;
         const active = version === 3 ? header.getUint32(16, true) : points;
-        const offset = version === 3 ? 20 + active * 4 : 16;
-        const count = points + (frames - 1) * active;
-        if (![1, 2, 3].includes(version) || frames < 2 || frames > 80 || !points ||
-            active > points || frames * points > 1200000 || payload.byteLength !== offset + count * rowLength) {
+        const offset = indexed ? 20 : version === 3 ? 20 + active * 4 : 16;
+        const count = indexed ? header.getUint32(16, true) : points + (frames - 1) * active;
+        if (![1, 2, 3, 4].includes(version) || frames < 2 || frames > 80 || !points ||
+            active > points || frames * points > 1200000 || !count || count > 1200000 ||
+            payload.byteLength !== offset + count * (indexed ? 40 : rowLength)) {
             throw new Error('Invalid M4GS model');
         }
         resetSortState();
         timeSlices = {frames, points: active};
+        if (indexed) {
+            dynamicGate = new Uint8Array(count);
+            timeSlices.patchIds = new Uint32Array(count);
+            timeSlices.offsets = new Uint32Array(frames + 1);
+        }
         if (version === 3) {
             const indices = new Uint32Array(payload, 20, active);
             dynamicGate = new Uint8Array(count);
@@ -2065,21 +2084,60 @@ function contractToUnisphere(x, y, z) {
         covarianceBuffer = shBuffer = null;
         dynamicBuffer = new Float32Array(count * 8);
         // Repack xyz, sigma, velocity, RGBA in place as the viewer's 32-byte splat.
-        buffer = payload.slice(offset);
+        buffer = indexed ? new ArrayBuffer(count * rowLength) : payload.slice(offset);
         const values = new Float32Array(buffer);
         const words = new Uint32Array(buffer);
+        const records = new Uint32Array(payload, offset);
+        let lastLayer = 0, donorCount = 0;
         const logDuration = Math.log(0.48 / (frames - 1));
         for (let i = 0; i < count; i++) {
             const k = i * 8;
+            if (indexed) {
+                const base = i * 10;
+                const tag = records[base + 8];
+                const patch = tag & 0x3fffffff;
+                const layer = Math.floor(patch / points);
+                const flags = tag >>> 30;
+                if (flags === 1) donorCount++;
+                if (flags === 3 || layer >= frames || (!flags && layer < lastLayer)) {
+                    throw Error('Invalid M4GS patch reference');
+                }
+                if (!flags) {
+                    dynamicGate[i] = 1;
+                    timeSlices.offsets[layer + 1]++;
+                    lastLayer = layer;
+                }
+                // Retain the donor bit so static disocclusions use the visible source.
+                timeSlices.patchIds[i] = tag & 0x7fffffff;
+                for (let j = 0; j < 8; j++) words[k + j] = records[base + j];
+            }
             dynamicBuffer[k] = values[k + 4];
             dynamicBuffer[k + 1] = values[k + 5];
             dynamicBuffer[k + 2] = values[k + 6];
             const patchId = timeSlices.patchIds ? timeSlices.patchIds[i] : i;
-            dynamicBuffer[k + 6] = Math.floor(patchId / points) / (frames - 1);
+            dynamicBuffer[k + 6] = Math.floor((patchId & 0x3fffffff) / points) / (frames - 1);
             dynamicBuffer[k + 7] = logDuration;
             values[k + 4] = values[k + 5] = values[k + 3];
             words[k + 6] = words[k + 7];
             words[k + 7] = 0x808080ff;
+            if (indexed) {
+                const shape = records[i * 10 + 9];
+                const unit = values[k + 3] / 128;
+                for (let axis = 0; axis < 3; axis++) {
+                    const scale = (shape >>> (axis * 8)) & 255;
+                    if (!scale || !(unit > 0) || !Number.isFinite(unit)) throw Error('Invalid M4GS scale');
+                    values[k + 3 + axis] = scale * unit;
+                }
+                const halfAngle = ((shape >>> 24) - 128) * Math.PI / 512;
+                const qw = Math.round(128 + 127 * Math.cos(halfAngle));
+                const qz = Math.round(128 + 127 * Math.sin(halfAngle));
+                words[k + 7] = (qz << 24) | 0x00808000 | qw;
+            }
+        }
+        if (indexed) {
+            if (donorCount) timeSlices.donors = new Uint32Array(donorCount);
+            const offsets = timeSlices.offsets;
+            for (let i = 1; i <= frames; i++) offsets[i] += offsets[i-1];
         }
         buildGaussianSplit(dynamicGate, true, count);
         materializeStaticTemporalRows(dynamicGate, count);
@@ -2640,7 +2698,9 @@ uniform vec3 camPos;
 uniform float u_time;
 uniform int u_dynamic_enabled;
 uniform ivec2 u_patchGrid;
-uniform vec3 u_captureAxes[160];
+uniform vec4 u_captureAxes[160];
+uniform vec4 u_captureZ[20];
+uniform float u_patchFocal;
 out vec4 vPatch;
 
 in vec2 position;
@@ -2834,22 +2894,37 @@ void main() {
     vec2 vCenter = vec2(pos2d) / pos2d.w;
     vPatch = vec4(0.0);
     if (u_patchGrid.x > 0) {
-        int patchId = int(cen.w);
+        int patchId = int(cen.w & 0x3fffffffu);
+        bool donor = (cen.w & 0x40000000u) != 0u;
         int layer = patchId / (u_patchGrid.x * u_patchGrid.y);
         vec2 cell = vec2(patchId % u_patchGrid.x, (patchId / u_patchGrid.x) % u_patchGrid.y);
         // Project the source camera's tangent axes at the moving Gaussian.
         // Invert that local Jacobian to map each quad vertex into its color patch.
-        vec3 axisX = mat3(view) * u_captureAxes[2 * layer];
-        vec3 axisY = mat3(view) * u_captureAxes[2 * layer + 1];
+        vec4 captureX = u_captureAxes[2 * layer];
+        vec4 captureY = u_captureAxes[2 * layer + 1];
+        vec3 axisX = mat3(view) * captureX.xyz;
+        vec3 axisY = mat3(view) * captureY.xyz;
         vec2 slope = cam.xy / cam.z;
         mat2 basis = mat2(axisX.xy - slope * axisX.z, axisY.xy - slope * axisY.z);
         vec2 offset = vPosition.x * majorAxis + vPosition.y * minorAxis;
         vec2 sourceOffset = vec2(0.0);
+        float stepSize = sqrt(max(u1.x, 1e-10)) / 0.89;
+        if (u_patchFocal > 0.0) {
+            // Refined centers can move within a cell, and split children
+            // share its id. Project the canonical center into the source.
+            vec4 original = vec4(uintBitsToFloat(cen.xyz), 1.0);
+            float depth = dot(cross(captureX.xyz, captureY.xyz), original.xyz)
+                        + u_captureZ[layer / 4][layer % 4];
+            stepSize = max(depth, 1e-5) / u_patchFocal;
+            cell = vec2(dot(captureX, original), dot(captureY, original)) / stepSize
+                 + (vec2(u_patchGrid) - 1.0) * 0.5;
+        }
         if (abs(determinant(basis)) > 0.1) {
-            float stepSize = sqrt(max(u1.x, 1e-10)) / 0.89;
             sourceOffset = inverse(basis) * (offset * vec2(1.0, -1.0) * cam.z / focal) / stepSize;
         }
-        vPatch = vec4((cell + 0.5 + sourceOffset) / vec2(u_patchGrid), float(layer), sharedPatch ? 1.0 : 0.0);
+        // Fall back progressively to the fitted color at grazing angles.
+        float colorWeight = u_patchFocal > 0.0 ? smoothstep(0.05, 0.6, 1.0 - abs(determinant(basis))) : 0.0;
+        vPatch = vec4((cell + 0.5 + sourceOffset) / vec2(u_patchGrid), float(layer), sharedPatch && !donor ? 1.0 : -colorWeight);
     }
     // majorAxis/minorAxis are in framebuffer pixels.  NDC spans two units
     // across the viewport, so convert pixels with 2 / viewport.  The former
@@ -2893,6 +2968,7 @@ void main () {
             color = mix(a, b, fract(t));
         } else {
             color = texture(u_patches, vPatch.xyz).rgb;
+            color = mix(color, vColor.rgb, -vPatch.w);
         }
     }
     fragColor = vec4(B * color, B);
@@ -3457,8 +3533,9 @@ async function main() {
         const points = header.getUint32(12, true);
         const active = version === 3 ? header.getUint32(16, true) : points;
         const offsetBytes = version === 3 ? 20 + active * 4 : 16;
-        const geometryEnd = offsetBytes + (points + (frames - 1) * active) * 32;
-        if (![2, 3].includes(version) || active > points || frames < 2 || frames > 80 ||
+        const count = version === 4 ? header.getUint32(16, true) : points + (frames - 1) * active;
+        const geometryEnd = version === 4 ? 20 + count * 40 : offsetBytes + count * 32;
+        if (![2, 3, 4].includes(version) || !count || count > 1200000 || active > points || frames < 2 || frames > 80 ||
             !points || frames * points > 1200000 || geometryEnd > bytes.length) {
             throw Error('Invalid M4GS geometry');
         }
@@ -3467,8 +3544,12 @@ async function main() {
             !views.every(m => Array.isArray(m) && m.length === 16 && m.every(Number.isFinite))) {
             throw Error('请先载入与该视频模型匹配的相机文件。');
         }
-        const axes = views.flatMap(m => [m[0], m[4], m[8], m[1], m[5], m[9]]);
-        gl.uniform3fv(gl.getUniformLocation(program, 'u_captureAxes[0]'), new Float32Array(axes));
+        const axes = views.flatMap(m => [m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13]]);
+        gl.uniform4fv(gl.getUniformLocation(program, 'u_captureAxes[0]'), new Float32Array(axes));
+        const translationZ = new Float32Array(80);
+        translationZ.set(views.map(m => m[14]));
+        gl.uniform4fv(gl.getUniformLocation(program, 'u_captureZ[0]'), translationZ);
+        gl.uniform1f(gl.getUniformLocation(program, 'u_patchFocal'), version === 4 ? camera.fx : 0);
         let offset = geometryEnd;
         let width, height;
         for (let i = 0; i < frames; i++) {
@@ -4142,8 +4223,9 @@ async function main() {
     );
 
     const limitedView = sceneProfile || camera.monocular_views;
-    const orbitGain = limitedView ? 0.5 : 5;
-    const touchGain = limitedView ? 0.5 : 4;
+    const multiview = sceneProfile?.source_kind === 'static_video';
+    const orbitGain = multiview ? 1.5 : limitedView ? 0.5 : 5;
+    const touchGain = multiview ? 1.5 : limitedView ? 0.5 : 4;
     let startX, startY, down;
     canvas.addEventListener("mousedown", (e) => {
         carousel = false;

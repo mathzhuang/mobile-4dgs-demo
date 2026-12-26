@@ -1,8 +1,11 @@
 window.demoScenes = [
   {id:'courtyard', title:'ETH3D 庭院', type:'photo'},
   {id:'room', title:'卧室', type:'photo'},
+  {id:'phone-orbit', title:'茶壶环拍 · 静态 3DGS', type:'photo', credit:'项目手机环拍样例'},
+  {id:'castle-orbit', cover:'cover.jpg', title:'城堡环拍 · 静态 3DGS', type:'photo', credit:'ImageDataset Sceaux Castle'},
+  {id:'teapot-close', cover:'cover.jpg', title:'茶壶近景 · 静态 3DGS', type:'photo', credit:'项目手机环拍样例'},
   {id:'coffee', title:'Coffee Martini', type:'multiview'},
-  {id:'bloom', title:'花开一瞬', type:'clip', credit:'MDN · CC0',
+  {id:'bloom', title:'花开一瞬 · GPU 4DGS', type:'clip', credit:'MDN · CC0',
     source:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'},
   {id:'falls', title:'峡谷飞瀑', type:'clip', credit:'Karkloof Falls · flowcomm',
     source:'https://www.flickr.com/photos/flowcomm/53460015297/',

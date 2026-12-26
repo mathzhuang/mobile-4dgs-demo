@@ -1,0 +1,15 @@
+{
+  "registered_views": 48,
+  "model_bytes": 49100602,
+  "duration_seconds": 8.0,
+  "gaussian_count": 876790,
+  "kind": "static",
+  "source_kind": "static_video",
+  "height": 540,
+  "keyframes": 48,
+  "width": 960,
+  "scene_id": "teapot-close",
+  "mobile_count": 420000,
+  "backend": "COLMAP + CPU 多视角重建",
+  "model_sha256": "ce211811c327644306c8ef4f7becf58dcbe045227d40abb68048ffcddb621240"
+}

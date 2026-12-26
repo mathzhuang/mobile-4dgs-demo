@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101114">
   <link rel="icon" href="data:,">
   <title>Splat Studio · Mobile 4DGS</title>
-  <link rel="stylesheet" href="./style.css?v=photo2">
+  <link rel="stylesheet" href="./style.css?v=studio4">
 </head>
 <body>
   <header><div class="wrap bar">
@@ -59,8 +59,9 @@
         <div class="section-title"><h2>新建场景</h2></div>
         <form id="upload-form">
           <div class="modes" role="group" aria-label="输入类型">
-            <button type="button" data-kind="static" aria-pressed="true">单张照片 · 3DGS</button>
-            <button type="button" data-kind="video" aria-pressed="false">视频 · 4DGS</button>
+            <button type="button" data-kind="static" aria-pressed="true">单张照片<small>3DGS</small></button>
+            <button type="button" data-kind="static_video" aria-pressed="false">静物环拍<small>3DGS</small></button>
+            <button type="button" data-kind="video" aria-pressed="false">动态视频<small>4DGS</small></button>
           </div>
           <img id="photo" hidden alt="待重建照片">
           <label class="dropzone" for="video">
@@ -69,10 +70,13 @@
             <span class="drop-note">JPG、PNG · 20 MB 以内</span>
             <input id="video" type="file" accept="image/jpeg,image/png">
           </label>
-          <label id="capture-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg>直接拍照
+          <label id="capture-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><span id="capture-action">直接拍照</span>
             <input id="capture" type="file" accept="image/jpeg,image/png" capture="environment">
           </label>
           <div class="file-row" id="file-row" hidden><span id="file-name"></span><span id="file-size"></span><button type="button" id="remove" aria-label="移除文件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+          <label id="key-field" hidden>重建访问码
+            <input id="studio-key" type="password" placeholder="输入团队访问码" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128">
+          </label>
           <button id="submit-job" class="submit-button" type="submit" disabled>选择文件后开始</button>
         </form>
         <p class="backend-note" id="backend-note">重建任务需要已配置的 GPU worker。当前页面仍可直接体验已训练场景的手机端渲染。</p>
@@ -117,7 +121,7 @@
     <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><div><h3>选择画质</h3><p>庭院和卧室右上角可切换画质。轻量版加载更快，高清版保留更多细节。切换后视角会复位。</p></div></article>
     <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><div><h3>拍摄与重建</h3><p>连接重建服务后，点「新建场景」拍照或上传。使用手机主摄，保持光线稳定，保留前后景层次。单张照片看不到的地方可能出现空洞。</p></div></article>
   </dialog>
-  <script src="./demo/scenes.js?v=3" defer></script>
-  <script src="./app.js?v=photo2" defer></script>
+  <script src="./demo/scenes.js?v=4" defer></script>
+  <script src="./app.js?v=studio4" defer></script>
 </body>
 </html>

@@ -1,0 +1,15 @@
+{
+  "duration_seconds": 7.570477777777778,
+  "kind": "static",
+  "model_bytes": 47153538,
+  "source_kind": "static_video",
+  "gaussian_count": 842021,
+  "registered_views": 45,
+  "mobile_count": 420000,
+  "backend": "COLMAP + CPU 多视角重建",
+  "scene_id": "phone-orbit",
+  "keyframes": 45,
+  "model_sha256": "21af18f9ee286c98b16d2e7bd6e55895b4374ab3136728db02fe18b384d7cae2",
+  "height": 540,
+  "width": 960
+}

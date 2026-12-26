@@ -1,7 +1,16 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const galleryOnly = document.documentElement.hasAttribute('data-gallery');
+const hosted = document.documentElement.hasAttribute('data-gallery');
+const api = document.documentElement.dataset.api || '';
+const galleryOnly = hosted && !api;
+if (api) {
+  $('key-field').hidden = false;
+  document.querySelector('[data-kind="video"]').hidden = true;
+  try { $('studio-key').value = sessionStorage.getItem('studio-key:'+api) || ''; } catch {}
+}
 const stages = {
+  static_video: {validating:'校验环拍视频', preprocessing:'筛选清晰关键帧', geometry:'匹配特征与估计相机位姿',
+    initialization:'多视角深度融合', training:'优化静态高斯点', exporting:'导出 3DGS', verifying:'验证模型和相机'},
   static: {validating:'校验照片', preprocessing:'读取图片与焦距', inference:'单图重建',
     exporting:'导出 3DGS', verifying:'验证模型和相机'},
   video: {validating:'校验视频', preprocessing:'提取视频帧', geometry:'估计相机与场景几何',
@@ -11,7 +20,7 @@ const states = {queued:'排队中', running:'处理中', ready:'重建完成', f
 let running = false;
 let kind = 'static', service = {}, busy = false, photoURL, job, timer;
 if (!galleryOnly) {
-  try { job = JSON.parse(sessionStorage.getItem('m4dgs-job')); } catch {}
+  try { job = JSON.parse(sessionStorage.getItem('m4dgs-job')); if ((job?.origin || '') !== api) job = null; } catch {}
 }
 function message(text, type = '') {
   $('message').textContent = text;
@@ -19,9 +28,9 @@ function message(text, type = '') {
 }
 function update() {
   const local = service.mode === 'gallery';
-  $('create').hidden = local || !service.mode;
+  $('create').hidden = local || (!api && !service.mode);
   document.querySelector('.upload-section').hidden = local;
-  const online = service.capabilities?.static?.ready || service.capabilities?.video?.ready;
+  const online = Object.values(service.capabilities || {}).some(c => c.ready);
   document.querySelector('.live-dot').classList.toggle('ready', local || !!online);
   if (local) {
     $('backend-status').textContent = galleryOnly ? '在线浏览' : '本地浏览';
@@ -29,25 +38,30 @@ function update() {
   }
   const image = kind === 'static';
   const ready = service.capabilities?.[kind]?.ready;
-  const demo = !image && service.mode === 'demo';
+  const orbit = kind === 'static_video';
+  const demo = kind === 'video' && service.mode === 'demo';
 
   $('backend-status').textContent = online ? '重建服务在线' : service.mode ? '浏览模式' : '正在连接';
   for (const el of document.querySelectorAll('#upload-form input,#remove,.modes button')) el.disabled = busy || running;
   $('submit-job').disabled = running || busy || !ready || !selectedFile();
   $('submit-job').textContent = running ? '重建中…' : !ready ? (image ? '等待重建服务' : '视频重建未开启') : busy ? '上传中…' :
-    image ? '开始单图重建' : demo ? '运行视频演示' : '开始 4DGS 重建';
+    image ? '开始单图重建' : orbit ? '开始静态 3DGS 重建' : demo ? '运行视频演示' : '开始 4DGS 重建';
   $('backend-note').textContent = image ?
     ready ? service.capabilities.static.engine + ' · 单张照片重建，支持下载完整 PLY。' : '单图重建服务尚未就绪。' :
+    orbit ? (ready ? '保持物体静止，用手机主摄沿弧线缓慢绕拍，让物体保持在画面中央。保持焦距和光线稳定，背景有纹理更易对齐。' : '静物环拍需要启用多视角重建服务。') :
     demo ? '演示任务返回 Coffee Martini 样例。' :
     !ready ? '视频重建服务尚未就绪。' : service.capabilities.video.monocular ?
-    '单目 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。' : '视频上传后由 GPU 服务处理。';
+    (service.capabilities.video.device === 'cuda' ?
+      'GPU 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。' :
+      '单目 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。') : '视频上传后由 GPU 服务处理。';
 }
 async function check() {
   const initial = !service.mode;
-  try { service = await (await fetch('/readyz',{cache:'no-store'})).json(); }
-  catch { service = {}; }
-  if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready && service.capabilities?.video?.ready) {
-    document.querySelector('[data-kind="video"]').click();
+  try { service = await (await fetch(api+'/readyz',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)})).json(); }
+  catch { service = api ? {mode:'offline'} : {}; }
+  if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready) {
+    const available = ['video', 'static_video'].find(key => service.capabilities?.[key]?.ready);
+    if (available) document.querySelector('[data-kind="' + available + '"]').click();
   }
   update();
 }
@@ -56,7 +70,8 @@ $('capture').onchange = $('video').onchange = event => {
   const other = event?.target === $('capture') ? 'video' : 'capture';
   $(other).value = '';
   const file = selectedFile();
-  document.querySelector('.drop-title').textContent = file ? '重新选择' : kind === 'static' ? '选择照片' : '选择场景视频';
+  document.querySelector('.drop-title').textContent = file ? '重新选择' : kind === 'static' ? '选择照片' :
+    kind === 'static_video' ? '选择环拍视频' : '选择场景视频';
   if (!running) message('');
   if (photoURL) URL.revokeObjectURL(photoURL);
   $('photo').hidden = !(kind === 'static' && file);
@@ -75,12 +90,13 @@ modes.forEach(b => b.onclick = () => {
   modes.forEach(el => el.setAttribute('aria-pressed', el === b));
   const image = kind === 'static';
 
-  document.querySelector('.drop-title').textContent = image ? '选择一张照片' : '选择场景视频';
-  const limits = service.capabilities?.video;
+  const limits = service.capabilities?.[kind];
   document.querySelector('.drop-note').textContent = image ? 'JPG、PNG · 20 MB 以内' :
     'MP4、MOV、WebM · 最长 ' + (limits?.max_seconds ?? 10) + ' 秒 · ' + Math.floor((limits?.max_bytes ?? 209715200)/1048576) + ' MB';
   $('video').accept = image ? 'image/jpeg,image/png' : 'video/mp4,video/quicktime,video/webm,video/x-matroska';
-  $('capture-label').hidden = !image;
+  $('capture-label').hidden = kind === 'video';
+  $('capture-action').textContent = image ? '直接拍照' : '直接录制环拍视频';
+  $('capture').accept = image ? 'image/jpeg,image/png' : 'video/*';
   $('video').value = '';
   $('video').onchange();
 });
@@ -89,7 +105,12 @@ $('upload-form').onsubmit = async event => {
   const file = selectedFile();
   if (!file || busy || running || !service.capabilities?.[kind]?.ready) return;
   if (kind === 'static' && file.size > 20*1048576) return message('照片不能超过 20 MB','error');
-  if (kind === 'video' && file.size > service.capabilities.video.max_bytes) return message('视频超过大小限制，请压缩后上传。','error');
+  if (kind !== 'static' && file.size > service.capabilities[kind].max_bytes) return message('视频超过大小限制，请压缩后上传。','error');
+  const key = $('studio-key').value.trim();
+  if (api && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+    $('studio-key').focus();
+    return message('请输入有效的团队访问码','error');
+  }
   busy = true;
   update();
   message('正在上传…');
@@ -97,14 +118,15 @@ $('upload-form').onsubmit = async event => {
   body.append('kind', kind);
   body.append(kind === 'static' ? 'image' : 'video', file);
   try {
-    const response = await fetch('/api/jobs',{method:'POST',body});
+    const response = await fetch(api+'/api/jobs',{method:'POST',body,redirect:'error',headers:api ? {'X-Studio-Key':key} : {}});
     const data = await response.json();
     if (!response.ok) throw Error(data.detail || '上传失败');
-    job = data;
+    job = {...data, origin:api};
     running = true;
     try {
+      if (api) sessionStorage.setItem('studio-key:'+api,key);
       sessionStorage.setItem('m4dgs-job',JSON.stringify(job));
-      if(kind === 'static') sessionStorage.setItem('infini:'+job.job_id,job.token);
+      if(kind !== 'video') sessionStorage.setItem('infini:'+job.job_id,job.token);
     } catch {
       message('浏览器限制了会话存储，请在此页面下载结果。','error');
     }
@@ -117,7 +139,7 @@ $('upload-form').onsubmit = async event => {
   finally { busy = false; update(); }
 };
 function request(j,path='',method='GET') {
-  return fetch('/api/jobs/'+j.job_id+path,{method,headers:{'X-Job-Token':j.token},cache:'no-store'});
+  return fetch(api+'/api/jobs/'+j.job_id+path,{method,redirect:'error',headers:{'X-Job-Token':j.token},cache:'no-store'});
 }
 async function poll() {
   clearTimeout(timer);
@@ -147,17 +169,17 @@ async function poll() {
       return item;
     }));
     $('cancel').hidden = terminal;
-    const image = data.kind === 'static';
-    $('download').hidden = !done || !image;
+    const staticResult = data.kind === 'static' || data.kind === 'static_video';
+    $('download').hidden = !done || !staticResult;
     $('job-result').hidden = !done;
     if(done) {
       const url = name => '/api/jobs/'+j.job_id+'/artifacts/'+name+'?token='+encodeURIComponent(j.token);
-      $('job-result').href = '/viewer?' + new URLSearchParams(image ?
+      $('job-result').href = viewerUrl + '?' + new URLSearchParams(staticResult ?
         {kind:'static',job:j.job_id} : {url:url('model.comp'),cameraUrl:url('camera.json')});
-      message(image ? '模型已就绪，关闭标签页前请保存结果。' :
+      message(staticResult ? '模型已就绪，关闭标签页前请保存结果。' :
         service.mode==='demo' ? '演示完成，返回 Coffee Martini 示例。' : '视频重建完成。','success');
     } else if(terminal) message(data.error || states[data.status], 'error');
-    else timer = setTimeout(poll,image ? 400 : 1500);
+    else timer = setTimeout(poll,data.kind === 'static' ? 400 : 1500);
   } catch {
     if(j===job) {
       message('连接中断，正在重新读取任务…');
@@ -209,6 +231,7 @@ small.addEventListener('change', updateSize);
 function selectScene(id, start = false) {
   const scene = scenes[id];
   const isStatic = scene.kind === 'static';
+  const orbit = scene.source_kind === 'static_video';
   const multiview = scene.type === 'multiview';
   const buttons = available();
   const active = gallery.querySelector('[data-scene="'+id+'"]');
@@ -223,8 +246,8 @@ function selectScene(id, start = false) {
   for (const button of buttons) button.setAttribute('aria-pressed',button === active);
   document.querySelector('h1').textContent = $('current').textContent = $('detail-title').textContent = scene.title;
   $('format').textContent = isStatic ? '3DGS' : '4DGS';
-  $('scene-type').textContent = isStatic ? '单图重建' : multiview ? '多机位训练' : '单目视频重建';
-  $('engine').textContent = scene.rendered
+  $('scene-type').textContent = orbit ? '静物环拍' : isStatic ? '单图重建' : multiview ? '多机位训练' : '单目视频重建';
+  $('engine').textContent = orbit ? scene.backend : scene.rendered
     ? scene.backend + ' · CPU 单图重建，封面由高斯模型渲染'
     : engines[scene.type];
   for (const link of [$('render-preview'), $('detail-preview')]) {
@@ -241,9 +264,10 @@ function selectScene(id, start = false) {
   document.querySelector('.model-metrics').hidden = multiview;
   if (!multiview) {
     $('points').textContent = (scene.gaussian_count/10000).toFixed(1)+' 万';
-    $('dimensions').previousElementSibling.textContent = isStatic ? '原图尺寸' : '循环时长';
+    $('dimensions').previousElementSibling.textContent = orbit ? '关键帧尺寸' : isStatic ? '原图尺寸' : '循环时长';
     $('dimensions').textContent = isStatic ? scene.width+'×'+scene.height : scene.duration_seconds+' 秒';
-    const summary = isStatic ? (scene.rendered ? 'Depth Anything V2' : 'InfiniSplat v1') : '单目视频';
+    const summary = isStatic ? (orbit ? 'COLMAP + 多视角深度' :
+      (scene.rendered ? 'Depth Anything V2' : 'InfiniSplat v1')) : '单目视频';
     $('summary').textContent = summary + ' · ' + $('points').textContent + '高斯点';
     updateSize();
   } else $('summary').textContent = 'N3DV   ·   动态高斯重建';
@@ -307,7 +331,7 @@ async function loadExample(entry) {
   if (m.scene_id !== id || m.kind !== (clip ? 'dynamic' : 'static')) throw Error('无效场景 ' + id);
   const url = viewerUrl + (clip ? '?clip=' : '?kind=static&scene=') + id;
   const rendered = m.format === 'splat';
-  const cover = base + (clip || rendered ? '/cover.jpg' : '/cover.png');
+  const cover = base + '/' + (entry.cover || (clip || rendered ? 'cover.jpg' : 'cover.png'));
   return {...m, ...entry, cover, url, rendered};
 }
 Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
@@ -323,7 +347,8 @@ Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
     button.querySelector('img').src = scene.cover;
     button.querySelector('.flag').textContent = scene.kind === 'static' ? '3DGS' : '4DGS';
     button.querySelector('.caption').prepend(scene.title);
-    button.querySelector('.caption span').textContent = scene.kind === 'static' ? '单图重建' :
+    button.querySelector('.caption span').textContent = scene.kind === 'static' ?
+      (scene.source_kind === 'static_video' ? '单视频重建' : '单图重建') :
       scene.type === 'clip' ? '单目视频' : '多机位训练';
     button.onclick = () => selectScene(scene.id,true);
     gallery.append(button);
@@ -331,8 +356,8 @@ Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
   selectScene(scenes.courtyard ? 'courtyard' : 'coffee');
   $('play-demo').disabled = false;
 });
-fetch(galleryOnly ? './demo/results.json' : '/api/demo').then(r=>r.json()).then(data=>{
-  const metrics = galleryOnly ? data.ours_30000 : data.metrics;
+fetch(hosted ? './demo/results.json' : '/api/demo').then(r=>r.json()).then(data=>{
+  const metrics = hosted ? data.ours_30000 : data.metrics;
   for (const id of ['psnr','ssim','lpips']) $(id).textContent = metrics[id.toUpperCase()].toFixed(id==='psnr'?2:3);
 }).catch(()=>{ console.warn('动态示例指标不可用'); });
 if (galleryOnly) {
@@ -340,6 +365,6 @@ if (galleryOnly) {
   update();
 } else {
   check();
-  setInterval(check,10000);
+  setInterval(()=>{ if (!document.hidden) check(); },api ? 30000 : 10000);
   poll();
 }

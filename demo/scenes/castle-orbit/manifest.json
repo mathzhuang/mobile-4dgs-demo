@@ -1,0 +1,15 @@
+{
+  "keyframes": 11,
+  "model_sha256": "43e87d47529fc42cd42a061dba5d3edb2336ac10ae63d47da5dd9698292a6cde",
+  "registered_views": 11,
+  "scene_id": "castle-orbit",
+  "model_bytes": 23520362,
+  "width": 960,
+  "mobile_count": 420000,
+  "source_kind": "static_video",
+  "duration_seconds": 5.5,
+  "height": 720,
+  "kind": "static",
+  "backend": "COLMAP + CPU 多视角重建",
+  "gaussian_count": 420000
+}

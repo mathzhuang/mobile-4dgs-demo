@@ -9,13 +9,15 @@ window.StaticSceneProfile = {
             return this.load('./demo/scenes/' + scene, scene, {}, entry);
         }
         if (!id) return null;
-        if (document.documentElement.hasAttribute('data-gallery')) throw Error('请在重建服务中打开任务');
+        const api = document.documentElement.dataset.api || '';
+        if (!api && document.documentElement.hasAttribute('data-gallery')) throw Error('请在重建服务中打开任务');
         if (!/^[a-f0-9]{32}$/.test(id)) throw Error('无效任务编号');
         const job = JSON.parse(sessionStorage.getItem('m4dgs-job') || 'null');
+        if (api && (job?.origin !== api || job.job_id !== id)) throw Error('请从当前重建任务打开结果');
         const token = sessionStorage.getItem('infini:' + id) || (job?.job_id === id && job.token);
-        if (!token) throw Error('请从上传照片的标签页打开结果');
+        if (!token) throw Error('请从上传文件的标签页打开结果');
         const headers = {'X-Job-Token': token};
-        return this.load('/api/jobs/' + id, id, headers, false);
+        return this.load(api + '/api/jobs/' + id, id, headers, false);
     },
     async load(base, id, headers, demo) {
         const response = await fetch(base + (demo ? '/manifest.json' : '/result'), {headers, redirect:'error', cache:'no-store'});
@@ -26,12 +28,12 @@ window.StaticSceneProfile = {
             !Number.isSafeInteger(m.model_bytes)) throw Error('无效的静态场景');
         if (demo && m.format === 'splat') {
             if (m.gaussian_count > 420000 || m.model_bytes !== 32*m.gaussian_count)
-                throw Error('无效的单图重建结果');
+                throw Error('无效的静态重建结果');
             return {...m, headers, mobile:true, title:demo.title, point_budget:420000,
                     renderer_profile:'infini-static', camera_url:base+'/camera.json', model_url:base+'/mobile.splat'};
         }
         if (m.model_bytes < 56*m.gaussian_count || m.model_bytes > 56*m.gaussian_count + 8192)
-            throw Error('无效的单图重建结果');
+            throw Error('无效的静态重建结果');
         const files = demo ? base : base + "/artifacts";
         const quality = new URLSearchParams(location.search).get('quality');
         const available = Number.isInteger(m.mobile_count) && m.mobile_count>0 &&
