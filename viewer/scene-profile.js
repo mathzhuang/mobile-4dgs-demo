@@ -40,8 +40,9 @@ window.StaticSceneProfile = {
                           m.mobile_count<=Math.min(420000,m.gaussian_count);
         const hasQuick = !demo && available && Number.isInteger(m.quick_count) &&
                          m.quick_count > 0 && m.quick_count < m.mobile_count;
-        const quick = hasQuick && (!quality || quality==='quick');
-        const mobile = available && (quick || quality==='fast' ||
+        const useCos = !demo && !!m.cos_origin;
+        const quick = hasQuick && ((!quality && !useCos) || quality==='quick');
+        const mobile = available && (quick || quality==='fast' || (useCos && !quality) ||
             (quality!=='full' && matchMedia('(pointer:coarse), (max-width:760px)').matches));
         if (available) {
             const url = new URL(location.href);
@@ -53,10 +54,12 @@ window.StaticSceneProfile = {
                 hasQuick ? '高清版 · 快速预览' : '高清版 · 切换轻量';
             document.body.append(link);
         }
+        const name = quick ? 'quick.splat' : mobile ? 'mobile.splat' : 'model.ply';
+        const delivery = useCos ? await window.CosTransfer.delivery(base,id,headers,m.cos_origin,name) :
+            {headers, camera_url:files+'/camera.json', model_url:files+'/'+name};
         const packedCount = quick ? m.quick_count : m.mobile_count;
         return {...m, mobile, title:demo?.title, gaussian_count:mobile ? packedCount : m.gaussian_count,
-                model_bytes:mobile ? 32*packedCount : m.model_bytes, headers, scene_id:id, point_budget:1500000, renderer_profile:'infini-static',
-                camera_url:files+'/camera.json', model_url:files+(quick?'/quick.splat':mobile?'/mobile.splat':'/model.ply')};
+                model_bytes:mobile ? 32*packedCount : m.model_bytes, ...delivery, scene_id:id, point_budget:1500000, renderer_profile:'infini-static'};
     },
     interactiveCameras(list) { return list.slice(0,1); },
 };

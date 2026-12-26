@@ -7,7 +7,12 @@
   const expected=length(expectedBytes)||length(response.headers.get('x-uncompressed-length'))||(encoding==='identity'?length(response.headers.get('content-length')):null);
   if(expected>maxBytes)throw Error('Model byte budget exceeded');
   let data=new Uint8Array(expected||Math.min(1024*1024,maxBytes)),received=0,last=0,retries=0;
-  const started=time(),revision=response.headers.get('x-model-revision');let reader=response.body.getReader();
+  // The gateway provides X-Model-Revision. Direct object storage uses a strong ETag.
+  // Keep using the original validator type for every resumed range.
+  const validator=response.headers.has('x-model-revision')?'x-model-revision':'etag';
+  const tag=response.headers.get(validator);
+  const revision=(validator==='x-model-revision'||(expected&&encoding==='identity'&&/^"[^"\s]+"$/.test(tag)))?tag:null;
+  const started=time();let reader=response.body.getReader();
   async function next(){
    let timer;
    try{return await Promise.race([reader.read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Model read stalled')),stallMs);})]);}
@@ -20,7 +25,10 @@
     retries++;onProgress({received,total:expected,retrying:true,retries,bytesPerSecond:received*1000/Math.max(1,time()-started)});
     await reader.cancel().catch(()=>{});reader.releaseLock();
     const resumed=await fetchRange(received,revision),range=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(resumed.headers.get('content-range')||'');
-    if(resumed.status!==206||!range||Number(range[1])!==received||(expected&&Number(range[3])!==expected)||resumed.headers.get('x-model-revision')!==revision||(resumed.headers.get('content-encoding')||'identity')!=='identity')throw Error('Unsafe resume refused: authorization/source/range changed');
+    if(resumed.status!==206||!range||Number(range[1])!==received||Number(range[2])!==Number(range[3])-1||(expected&&Number(range[3])!==expected)||resumed.headers.get(validator)!==revision||(resumed.headers.get('content-encoding')||'identity')!=='identity'){
+     await resumed.body?.cancel().catch(()=>{});
+     throw Error('Unsafe resume refused: authorization/source/range changed');
+    }
     reader=resumed.body.getReader();continue;
    }
    const {done,value}=step;if(done)break;

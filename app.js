@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const hosted = document.documentElement.hasAttribute('data-gallery');
 const api = document.documentElement.dataset.api || '';
 const galleryOnly = hosted && !api;
+let directUpload = false;
 if (api) {
   document.querySelector('[data-kind="video"]').hidden = true;
   // A team invite uses a fragment so the secret is absent from HTTP URLs.
@@ -12,6 +13,7 @@ if (api) {
   try { key = sessionStorage.getItem('studio-key:'+api) || ''; } catch {}
   if (invite && /^[A-Za-z0-9_-]{16,128}$/.test(invite)) {
     key = invite;
+    directUpload = true;
     try { sessionStorage.setItem('studio-key:'+api,key); } catch {}
   }
   $('studio-key').value = key;
@@ -128,7 +130,9 @@ $('upload-form').onsubmit = async event => {
   body.append('kind', kind);
   body.append(kind === 'static' ? 'image' : 'video', file);
   try {
-    const response = await fetch(api+'/api/jobs',{method:'POST',body,redirect:'error',headers:api ? {'X-Studio-Key':key} : {}});
+    const response = api && service.cos_origin ?
+      await window.CosTransfer.upload(api,service.cos_origin,key,kind,file,message) :
+      await fetch(api+'/api/jobs',{method:'POST',body,redirect:'error',headers:api ? {'X-Studio-Key':key} : {}});
     const data = await response.json();
     if (api && response.status === 401) {
       $('key-field').hidden = false;
@@ -210,12 +214,19 @@ $('download').onclick = async () => {
   const j = job;
   $('download').disabled = true;
   try {
-    const response = await request(j,'/artifacts/model.ply');
+    let response;
+    if (api && service.cos_origin) {
+      message('正在准备高清模型…');
+      const {model_url} = await window.CosTransfer.delivery(api+'/api/jobs/'+j.job_id,j.job_id,
+        {'X-Job-Token':j.token},service.cos_origin,'model.ply');
+      response = await fetch(model_url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+    } else response = await request(j,'/artifacts/model.ply');
     if(!response.ok) throw Error('下载失败');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());
     link.download = j.job_id+'.ply';
     link.click();
+    message('已开始下载完整 PLY','success');
     setTimeout(()=>URL.revokeObjectURL(link.href),60000);
   } catch(e) { message(e.message,'error'); }
   finally { $('download').disabled = false; }
@@ -350,34 +361,43 @@ async function loadExample(entry) {
   const preview = api ? base + '/preview.jpg' : cover;
   return {...m, ...entry, cover, preview, url, rendered};
 }
-Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      console.warn(result.reason);
-      continue;
+function loadGallery() {
+  Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.warn(result.reason);
+        continue;
+      }
+      const scene = result.value;
+      scenes[scene.id] = scene;
+      const button = $('scene-card').content.firstElementChild.cloneNode(true);
+      button.dataset.scene = scene.id;
+      const thumbnail = button.querySelector('img');
+      thumbnail.loading = 'lazy';
+      thumbnail.src = scene.preview || scene.cover;
+      button.querySelector('.flag').textContent = scene.kind === 'static' ? '3DGS' : '4DGS';
+      button.querySelector('.caption').prepend(scene.title);
+      button.querySelector('.caption span').textContent = scene.kind === 'static' ?
+        (scene.source_kind === 'static_video' ? '单视频重建' : '单图重建') :
+        scene.type === 'clip' ? '单目视频' : '多机位训练';
+      button.onclick = () => selectScene(scene.id,true);
+      gallery.append(button);
     }
-    const scene = result.value;
-    scenes[scene.id] = scene;
-    const button = $('scene-card').content.firstElementChild.cloneNode(true);
-    button.dataset.scene = scene.id;
-    const thumbnail = button.querySelector('img');
-    thumbnail.loading = 'lazy';
-    thumbnail.src = scene.preview || scene.cover;
-    button.querySelector('.flag').textContent = scene.kind === 'static' ? '3DGS' : '4DGS';
-    button.querySelector('.caption').prepend(scene.title);
-    button.querySelector('.caption span').textContent = scene.kind === 'static' ?
-      (scene.source_kind === 'static_video' ? '单视频重建' : '单图重建') :
-      scene.type === 'clip' ? '单目视频' : '多机位训练';
-    button.onclick = () => selectScene(scene.id,true);
-    gallery.append(button);
-  }
-  selectScene(scenes.courtyard ? 'courtyard' : 'coffee');
-  $('play-demo').disabled = false;
-});
-fetch(hosted ? './demo/results.json' : '/api/demo').then(r=>r.json()).then(data=>{
-  const metrics = hosted ? data.ours_30000 : data.metrics;
-  for (const id of ['psnr','ssim','lpips']) $(id).textContent = metrics[id.toUpperCase()].toFixed(id==='psnr'?2:3);
-}).catch(()=>{ console.warn('动态示例指标不可用'); });
+    selectScene(scenes.courtyard ? 'courtyard' : 'coffee');
+    $('play-demo').disabled = false;
+  });
+  fetch(hosted ? './demo/results.json' : '/api/demo').then(r=>r.json()).then(data=>{
+    const metrics = hosted ? data.ours_30000 : data.metrics;
+    for (const id of ['psnr','ssim','lpips']) $(id).textContent = metrics[id.toUpperCase()].toFixed(id==='psnr'?2:3);
+  }).catch(()=>{ console.warn('动态示例指标不可用'); });
+}
+// Reserve the tunnel for the upload. Fetch the gallery on closing the dialog.
+if (directUpload) {
+  $('studio').addEventListener('close', loadGallery, {once:true});
+  $('studio').showModal();
+} else {
+  loadGallery();
+}
 if (galleryOnly) {
   service = {mode:'gallery'};
   update();
