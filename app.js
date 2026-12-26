@@ -4,9 +4,18 @@ const hosted = document.documentElement.hasAttribute('data-gallery');
 const api = document.documentElement.dataset.api || '';
 const galleryOnly = hosted && !api;
 if (api) {
-  $('key-field').hidden = false;
   document.querySelector('[data-kind="video"]').hidden = true;
-  try { $('studio-key').value = sessionStorage.getItem('studio-key:'+api) || ''; } catch {}
+  // A team invite uses a fragment so the secret is absent from HTTP URLs.
+  const invite = new URLSearchParams(location.hash.slice(1)).get('join');
+  if (invite !== null) history.replaceState(null, '', location.pathname + location.search);
+  let key = '';
+  try { key = sessionStorage.getItem('studio-key:'+api) || ''; } catch {}
+  if (invite && /^[A-Za-z0-9_-]{16,128}$/.test(invite)) {
+    key = invite;
+    try { sessionStorage.setItem('studio-key:'+api,key); } catch {}
+  }
+  $('studio-key').value = key;
+  $('key-field').hidden = !!key;
 }
 const stages = {
   static_video: {validating:'校验环拍视频', preprocessing:'筛选清晰关键帧', geometry:'匹配特征与估计相机位姿',
@@ -57,7 +66,7 @@ function update() {
 }
 async function check() {
   const initial = !service.mode;
-  try { service = await (await fetch(api+'/readyz',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)})).json(); }
+  try { service = await (await fetch(api+'/readyz',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(api ? 30000 : 9000)})).json(); }
   catch { service = api ? {mode:'offline'} : {}; }
   if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready) {
     const available = ['video', 'static_video'].find(key => service.capabilities?.[key]?.ready);
@@ -108,6 +117,7 @@ $('upload-form').onsubmit = async event => {
   if (kind !== 'static' && file.size > service.capabilities[kind].max_bytes) return message('视频超过大小限制，请压缩后上传。','error');
   const key = $('studio-key').value.trim();
   if (api && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+    $('key-field').hidden = false;
     $('studio-key').focus();
     return message('请输入有效的团队访问码','error');
   }
@@ -120,6 +130,11 @@ $('upload-form').onsubmit = async event => {
   try {
     const response = await fetch(api+'/api/jobs',{method:'POST',body,redirect:'error',headers:api ? {'X-Studio-Key':key} : {}});
     const data = await response.json();
+    if (api && response.status === 401) {
+      $('key-field').hidden = false;
+      $('studio-key').value = '';
+      try { sessionStorage.removeItem('studio-key:'+api); } catch {}
+    }
     if (!response.ok) throw Error(data.detail || '上传失败');
     job = {...data, origin:api};
     running = true;
@@ -272,7 +287,7 @@ function selectScene(id, start = false) {
     updateSize();
   } else $('summary').textContent = 'N3DV   ·   动态高斯重建';
   for (const link of document.querySelectorAll('a.open-viewer')) link.href = scene.url;
-  stage.style.backgroundImage = 'url("'+scene.cover+'")';
+  stage.style.backgroundImage = 'url("'+(scene.preview || scene.cover)+'")';
   frame.title = scene.title + ' ' + $('format').textContent;
   $('play-demo').querySelector('span').textContent = isStatic ? '进入场景' : '播放场景';
   document.querySelector('.overlay').hidden = start;
@@ -332,7 +347,8 @@ async function loadExample(entry) {
   const url = viewerUrl + (clip ? '?clip=' : '?kind=static&scene=') + id;
   const rendered = m.format === 'splat';
   const cover = base + '/' + (entry.cover || (clip || rendered ? 'cover.jpg' : 'cover.png'));
-  return {...m, ...entry, cover, url, rendered};
+  const preview = api ? base + '/preview.jpg' : cover;
+  return {...m, ...entry, cover, preview, url, rendered};
 }
 Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
   for (const result of results) {
@@ -344,7 +360,9 @@ Promise.allSettled(window.demoScenes.map(loadExample)).then(results=>{
     scenes[scene.id] = scene;
     const button = $('scene-card').content.firstElementChild.cloneNode(true);
     button.dataset.scene = scene.id;
-    button.querySelector('img').src = scene.cover;
+    const thumbnail = button.querySelector('img');
+    thumbnail.loading = 'lazy';
+    thumbnail.src = scene.preview || scene.cover;
     button.querySelector('.flag').textContent = scene.kind === 'static' ? '3DGS' : '4DGS';
     button.querySelector('.caption').prepend(scene.title);
     button.querySelector('.caption span').textContent = scene.kind === 'static' ?
@@ -365,6 +383,6 @@ if (galleryOnly) {
   update();
 } else {
   check();
-  setInterval(()=>{ if (!document.hidden) check(); },api ? 30000 : 10000);
+  setInterval(()=>{ if (!document.hidden && !running && !busy) check(); },api ? 30000 : 10000);
   poll();
 }

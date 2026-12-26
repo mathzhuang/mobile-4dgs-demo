@@ -3264,7 +3264,7 @@ async function main() {
     if (configuredCameraUrl) {
         const cameraResponse = await fetch(new URL(configuredCameraUrl, location.href), {
             mode: "cors",
-            headers:sceneProfile?.headers, redirect:sceneProfile?"error":"follow", credentials: "omit",
+            headers:sceneProfile?.headers, redirect:sceneProfile?"error":"follow", credentials: "same-origin",
         });
         if (!cameraResponse.ok) {
             throw new Error(`${cameraResponse.status} Unable to load camera data`);
@@ -3332,7 +3332,7 @@ async function main() {
     if(diagnostics) diagnostics.modelStart();
     // resolve() above has already performed a fresh authenticated no-store manifest request.
     // Cached geometry is never read on authorization failure or offline navigation.
-    const req=await fetch(url,{headers:sceneProfile?.headers,redirect:sceneProfile?"error":"follow",mode:"cors",credentials:"omit",cache:sceneProfile?"no-store":"default"});
+    const req=await fetch(url,{headers:sceneProfile?.headers,redirect:sceneProfile?"error":"follow",mode:"cors",credentials:"same-origin",cache:sceneProfile?"no-store":"default"});
     if(diagnostics){if(req)diagnostics.response(req);diagnostics.cache({hit:false,validatedOnline:Boolean(sceneProfile)});}
     if(req && req.status!==200)throw new Error(req.status+" Unable to load model");
 
@@ -4835,7 +4835,7 @@ async function main() {
     const chunks = []; 
 
     if(sceneProfile){
-        const loaded=await window.StaticModelLoader.read(req,{expectedBytes:sceneProfile.model_bytes,fetchRange:(offset,revision)=>fetch(url,{credentials:"omit",cache:"no-store",redirect:"error",headers:{...sceneProfile.headers,Range:"bytes="+offset+"-","If-Range":revision},signal:AbortSignal.timeout(20000)}),onProgress:p=>{
+        const loaded=await window.StaticModelLoader.read(req,{expectedBytes:sceneProfile.model_bytes,fetchRange:(offset,revision)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{...sceneProfile.headers,Range:"bytes="+offset+"-","If-Range":revision},signal:AbortSignal.timeout(20000)}),onProgress:p=>{
             showProgress(p.total?p.received/p.total*100:0,window.StaticModelLoader.label(p));
         }});
         splatData=loaded.bytes;bytesRead=splatData.length;
