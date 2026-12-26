@@ -68,7 +68,11 @@ function update() {
 }
 async function check() {
   const initial = !service.mode;
-  try { service = await (await fetch(api+'/readyz',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(api ? 30000 : 9000)})).json(); }
+  try {
+    const res = api ? await window.CosTransfer.readGateway(api+'/readyz', {}, 9000) :
+      await fetch('/readyz',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
+    service = await res.json();
+  }
   catch { service = api ? {mode:'offline'} : {}; }
   if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready) {
     const available = ['video', 'static_video'].find(key => service.capabilities?.[key]?.ready);

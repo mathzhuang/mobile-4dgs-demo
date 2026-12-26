@@ -20,7 +20,8 @@ window.StaticSceneProfile = {
         return this.load(api + '/api/jobs/' + id, id, headers, false);
     },
     async load(base, id, headers, demo) {
-        const response = await fetch(base + (demo ? '/manifest.json' : '/result'), {headers, redirect:'error', cache:'no-store'});
+        const response = demo ? await fetch(base+'/manifest.json', {headers, redirect:'error', cache:'no-store'}) :
+            await window.CosTransfer.readGateway(base+'/result', headers);
         if (!response.ok) throw Error('任务不可用，请返回首页刷新');
         const m = await response.json();
         if ((demo ? m.scene_id : m.job_id) !== id || m.kind !== 'static' ||
