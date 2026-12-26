@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const hosted = document.documentElement.hasAttribute('data-gallery');
 const api = document.documentElement.dataset.api || '';
 const galleryOnly = hosted && !api;
+const needsInvite = api && !window.CosTransfer.connect(api,location.hash);
 let directUpload = false;
 if (api) {
   document.querySelector('[data-kind="video"]').hidden = true;
@@ -51,6 +52,13 @@ function update() {
   const ready = service.capabilities?.[kind]?.ready;
   const orbit = kind === 'static_video';
   const demo = kind === 'video' && service.mode === 'demo';
+  if (needsInvite) {
+    $('backend-status').textContent = '在线浏览';
+    $('key-field').hidden = true;
+    $('upload-form').hidden = true;
+    $('backend-note').textContent = '请用手机扫描团队二维码，或打开团队专用链接，即可拍照或上传环拍视频。';
+    return;
+  }
 
   $('backend-status').textContent = online ? '重建服务在线' : service.mode ? '浏览模式' : '正在连接';
   for (const el of document.querySelectorAll('#upload-form input,#remove,.modes button')) el.disabled = busy || running;
@@ -67,13 +75,18 @@ function update() {
       '单目 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。') : '视频上传后由 GPU 服务处理。';
 }
 async function check() {
+  if (needsInvite) { update(); return; }
   const initial = !service.mode;
   try {
     const res = api ? await window.CosTransfer.readGateway(api+'/readyz', {}, 9000) :
       await fetch('/readyz',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
     service = await res.json();
+    if (window.CosTransfer.rotating(api) && service.cos_origin !== api) throw Error('云存储地址不匹配');
   }
-  catch { service = api ? {mode:'offline'} : {}; }
+  catch (e) {
+    service = api ? {mode:'offline'} : {};
+    if (e.message?.includes('团队邀请已过期')) message(e.message,'error');
+  }
   if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready) {
     const available = ['video', 'static_video'].find(key => service.capabilities?.[key]?.ready);
     if (available) document.querySelector('[data-kind="' + available + '"]').click();
@@ -136,7 +149,7 @@ $('upload-form').onsubmit = async event => {
   try {
     const response = api && service.cos_origin ?
       await window.CosTransfer.upload(api,service.cos_origin,key,kind,file,message) :
-      await fetch(api+'/api/jobs',{method:'POST',body,redirect:'error',headers:api ? {'X-Studio-Key':key} : {}});
+      await window.CosTransfer.gateway(api+'/api/jobs',{method:'POST',body,redirect:'error',headers:api ? {'X-Studio-Key':key} : {}});
     const data = await response.json();
     if (api && response.status === 401) {
       $('key-field').hidden = false;
@@ -162,7 +175,7 @@ $('upload-form').onsubmit = async event => {
   finally { busy = false; update(); }
 };
 function request(j,path='',method='GET') {
-  return fetch(api+'/api/jobs/'+j.job_id+path,{method,redirect:'error',headers:{'X-Job-Token':j.token},cache:'no-store'});
+  return window.CosTransfer.gateway(api+'/api/jobs/'+j.job_id+path,{method,redirect:'error',headers:{'X-Job-Token':j.token},cache:'no-store'});
 }
 async function poll() {
   clearTimeout(timer);

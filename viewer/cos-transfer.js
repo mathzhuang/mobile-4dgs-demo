@@ -1,10 +1,45 @@
 // Only gateway requests receive studio/job credentials. Signed URLs stay in memory.
 window.CosTransfer = (() => {
+  const bucket = /^https:\/\/[a-z0-9-]+-\d+\.cos\.[a-z0-9-]+\.myqcloud\.com$/;
+  let route = '';
+  function connect(api, hash = '') {
+    if (!bucket.test(api)) return true;
+    const params = new URLSearchParams(hash.slice(1));
+    const next = params.get('route');
+    const storageKey = 'studio-route:'+api;
+    try {
+      if (next && /^[a-zA-Z0-9_-]{40,1024}$/.test(next) && params.has('join')) {
+        const query = atob(next.replace(/-/g,'+').replace(/_/g,'/'));
+        if (/^[a-zA-Z0-9%&=;_-]+$/.test(query) && new URLSearchParams(query).has('q-signature'))
+          sessionStorage.setItem(storageKey,query);
+      }
+      route = sessionStorage.getItem(storageKey) || '';
+    } catch { route = ''; }
+    return !!route;
+  }
+  // The invitation grants GET on one fixed COS object. Never use the URL
+  // fragment as a destination for a file or a team/job credential.
+  async function gateway(url, options) {
+    if (!url.startsWith('https://')) return fetch(url, options);
+    const {origin,pathname} = new URL(url);
+    if (!bucket.test(origin)) return fetch(url, options);
+    if (!route && !connect(origin)) throw Error('请使用团队二维码打开网页');
+    const res = await fetch(origin+'/reconstruction/out/pages-8d5a00fd0d4d43a789ad89dbb5db7642/gateway.json?'+route, {
+      credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+      cache:'no-store', signal:AbortSignal.timeout(8000)
+    });
+    if (!res.ok) throw Error('团队邀请已过期，请使用新二维码');
+    const record = await res.json();
+    if (!/^https:\/\/[a-z0-9-]+(?:\.app)?\.lhr\.life$/.test(record.origin) ||
+        !Number.isInteger(record.ts) || Math.abs(Date.now()/1000-record.ts)>300)
+      throw Error('重建服务入口暂不可用');
+    return fetch(record.origin+pathname,options);
+  }
   // A tunnel can drop an idle socket. Retry only read-only gateway requests.
   async function readGateway(url, headers = {}, timeout = 60000) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const res = await fetch(url, {headers, redirect:'error', cache:'no-store',
+        const res = await gateway(url, {headers, redirect:'error', cache:'no-store',
           signal:AbortSignal.timeout(timeout)});
         if (attempt === 2 || ![502,503,504].includes(res.status)) return res;
         await res.body?.cancel();
@@ -23,7 +58,7 @@ window.CosTransfer = (() => {
     return url.href;
   }
   async function upload(api, origin, key, kind, file, message) {
-    const post = (path,fields) => fetch(api+'/api/transfers'+path, {
+    const post = (path,fields) => gateway(api+'/api/transfers'+path, {
       method:'POST', body:new URLSearchParams(fields), redirect:'error',
       headers:{'X-Studio-Key':key}, cache:'no-store'
     });
@@ -56,5 +91,5 @@ window.CosTransfer = (() => {
     return {model_url:checked(urls.model_url,origin,path+name),
             camera_url:checked(urls.camera_url,origin,path+'camera.json'),headers:{}};
   }
-  return {upload,delivery,readGateway};
+  return {upload,delivery,readGateway,connect,gateway,rotating:api=>bucket.test(api)};
 })();
