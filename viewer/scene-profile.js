@@ -20,7 +20,7 @@ window.StaticSceneProfile = {
         return this.load(api + '/api/jobs/' + id, id, headers, false);
     },
     async load(base, id, headers, demo) {
-        const response = demo ? await fetch(base+'/manifest.json', {headers, redirect:'error', cache:'no-store'}) :
+        const response = demo ? await fetch(base+'/manifest.json?v=gallery1', {headers, redirect:'error'}) :
             await window.CosTransfer.readGateway(base+'/result', headers);
         if (!response.ok) throw Error('任务不可用，请返回首页刷新');
         const m = await response.json();
@@ -30,7 +30,7 @@ window.StaticSceneProfile = {
         if (demo && m.format === 'splat') {
             if (m.gaussian_count > 420000 || m.model_bytes !== 32*m.gaussian_count)
                 throw Error('无效的静态重建结果');
-            return {...m, headers, mobile:true, title:demo.title, point_budget:420000,
+            return {...m, publicDemo:true, headers, mobile:true, title:demo.title, point_budget:420000,
                     renderer_profile:'infini-static', camera_url:base+'/camera.json', model_url:base+'/mobile.splat'};
         }
         if (m.model_bytes < 56*m.gaussian_count || m.model_bytes > 56*m.gaussian_count + 8192)
@@ -59,7 +59,7 @@ window.StaticSceneProfile = {
         const delivery = useCos ? await window.CosTransfer.delivery(base,id,headers,m.cos_origin,name) :
             {headers, camera_url:files+'/camera.json', model_url:files+'/'+name};
         const packedCount = quick ? m.quick_count : m.mobile_count;
-        return {...m, mobile, title:demo?.title, gaussian_count:mobile ? packedCount : m.gaussian_count,
+        return {...m, publicDemo:!!demo, mobile, title:demo?.title, gaussian_count:mobile ? packedCount : m.gaussian_count,
                 model_bytes:mobile ? 32*packedCount : m.model_bytes, ...delivery, scene_id:id, point_budget:1500000, renderer_profile:'infini-static'};
     },
     interactiveCameras(list) { return list.slice(0,1); },

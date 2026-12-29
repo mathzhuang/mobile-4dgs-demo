@@ -7,5 +7,10 @@
   "width": 4965,
   "height": 3315,
   "model_bytes": 13423904,
-  "model_sha256": "6ea678664b52dcc43a9de2fcdf8fcbf282ebf1003d05753893ff4b5b910613ed"
+  "model_sha256": "6ea678664b52dcc43a9de2fcdf8fcbf282ebf1003d05753893ff4b5b910613ed",
+  "quick_count": 32768,
+  "quick_sha256": "cbccc5e416e3b58a7f3e044544ade3b1e023423c0371c1525f5445c97450d720",
+  "mobile_sha256": "6ea678664b52dcc43a9de2fcdf8fcbf282ebf1003d05753893ff4b5b910613ed",
+  "packed_sha256": "2bc02ec45f606ebe0d70467d71b83215fa96d9fe50656dcf7196458f2de7c781",
+  "packed_bytes": 7131497
 }

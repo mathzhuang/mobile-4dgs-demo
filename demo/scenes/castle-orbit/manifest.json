@@ -11,5 +11,10 @@
   "height": 720,
   "kind": "static",
   "backend": "COLMAP + CPU 多视角重建",
-  "gaussian_count": 420000
+  "gaussian_count": 420000,
+  "quick_count": 32768,
+  "quick_sha256": "5395834109479661d4de269196d05d654d29c5a8330a31e8cd783597bf241ed2",
+  "mobile_sha256": "8cde4d3c79367fb0db2f9457e21099ceea24b5759da9fd4e693db8e8da5372db",
+  "packed_sha256": "0ff7612dfc648f2c7df3074104dd0f15b829f2a68160056d76995f663450bf5b",
+  "packed_bytes": 7140048
 }

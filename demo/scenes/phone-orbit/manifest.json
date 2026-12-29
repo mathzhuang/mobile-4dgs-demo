@@ -11,5 +11,10 @@
   "keyframes": 45,
   "model_sha256": "21af18f9ee286c98b16d2e7bd6e55895b4374ab3136728db02fe18b384d7cae2",
   "height": 540,
-  "width": 960
+  "width": 960,
+  "quick_count": 32768,
+  "quick_sha256": "54080cd55e0de1552bebe7f0adf2e04e7c6abe5ed8f7743c3c2db946900170f8",
+  "mobile_sha256": "4c3d5be089b85563cb9ea602c1c62f4dc447fc48509110d3c3cfb795ed8d662a",
+  "packed_sha256": "77a2e3280e9c1bf9c357600a577824ed21c3cbaa0e755f87d4774f1fc4025e3a",
+  "packed_bytes": 7140048
 }

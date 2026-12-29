@@ -11,5 +11,10 @@
   "scene_id": "teapot-close",
   "mobile_count": 420000,
   "backend": "COLMAP + CPU 多视角重建",
-  "model_sha256": "ce211811c327644306c8ef4f7becf58dcbe045227d40abb68048ffcddb621240"
+  "model_sha256": "ce211811c327644306c8ef4f7becf58dcbe045227d40abb68048ffcddb621240",
+  "quick_count": 32768,
+  "quick_sha256": "69a7a854c6f91018557be5c78ec09e93a60bdd017f62a0bfb7653ec157758504",
+  "mobile_sha256": "c8c361061eeb52c64c305254ff94c2730e2c5fc8f046719c4b3ddf50922cc3c6",
+  "packed_sha256": "b4b82defc2bb5f11a1abc2136eb1f7afab428a82d0b0b1d3f9019e9e4ad293f8",
+  "packed_bytes": 7140048
 }

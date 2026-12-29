@@ -1,1 +1,16 @@
-{"kind": "static", "backend": "InfiniSplat v1 RGB", "model_bytes": 82964363, "gaussian_count": 1481500, "model_sha256": "60594291ae629d97d7b859560fe76c84d5c42493b83d800386af74a6ecc90b7d", "scene_id": "room", "width": 1024, "height": 576, "mobile_count": 420000}
+{
+  "kind": "static",
+  "backend": "InfiniSplat v1 RGB",
+  "model_bytes": 82964363,
+  "gaussian_count": 1481500,
+  "model_sha256": "60594291ae629d97d7b859560fe76c84d5c42493b83d800386af74a6ecc90b7d",
+  "scene_id": "room",
+  "width": 1024,
+  "height": 576,
+  "mobile_count": 420000,
+  "quick_count": 32768,
+  "quick_sha256": "ef74edd1d30deb0ed39565eea9268a9eba6f712244b0290734f1f9c4e9c6aaad",
+  "mobile_sha256": "57380d1c114eeb7476b4d5ff675bf16a883d870025edd219826f00891fe452a8",
+  "packed_sha256": "27ddc5d9dc648e435d07711d5e0b61d550bbc7dd85f0c2388ec4ee80c841d9f0",
+  "packed_bytes": 7140048
+}

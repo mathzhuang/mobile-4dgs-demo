@@ -487,8 +487,9 @@ function createWorker(self) {
         postMessage({ error: message });
     };
 
-    try {
-        // Replace your self.Module inside createWorker with this:
+    function loadTmc3() {
+        // Static splats and monocular clips have no TMC3 payload. Avoid
+        // starting the WASM runtime and reserving its heap for those views.
         self.Module = {
             INITIAL_MEMORY: 536870912,
             ALLOW_MEMORY_GROWTH: true,
@@ -511,9 +512,8 @@ function createWorker(self) {
             }
         };
 
-        importScripts(TMC3_URL); 
-    } catch (e) {
-        console.error("Failed to load TMC3", e);
+        try { importScripts(TMC3_URL); }
+        catch (e) { pendingMobileGS=null; reportError(e); }
     }
 
 
@@ -2594,8 +2594,9 @@ function contractToUnisphere(x, y, z) {
                     reportError(err);
                 }
             } else if (!tmc3Module) {
-                console.log("WASM not ready yet. Queuing payload...");
+                const startDecoder = !pendingMobileGS;
                 pendingMobileGS = { buffer: e.data.mobilegs, save: !!e.data.save };
+                if(startDecoder)loadTmc3();
             } else {
                 try {
                     reportProgress("decompose", 52);
@@ -3330,15 +3331,26 @@ async function main() {
 
     showProgress(0,"正在连接服务器");
     if(diagnostics) diagnostics.modelStart();
-    // resolve() above has already performed a fresh authenticated no-store manifest request.
-    // Cached geometry is never read on authorization failure or offline navigation.
-    const req=await fetch(url,{headers:sceneProfile?.headers,redirect:sceneProfile?"error":"follow",mode:"cors",credentials:"same-origin",cache:sceneProfile?"no-store":"default"});
-    if(diagnostics){if(req)diagnostics.response(req);diagnostics.cache({hit:false,validatedOnline:Boolean(sceneProfile)});}
+    // Only allow listed demo assets to cross frame lifetimes. A job always
+    // needs the original authenticated manifest and a fresh authorized fetch.
+    const demo = sceneProfile?.publicDemo;
+    const useGallery = demo && sceneProfile.mobile && sceneProfile.mobile_sha256;
+    let gallery = window.GalleryModels;
+    if (useGallery) {
+        try { gallery = window.parent.GalleryModels || gallery; } catch { /* third-party embed */ }
+    }
+    const mobileScreen = matchMedia('(pointer:coarse), (max-width:760px)').matches;
+    let preview = useGallery && mobileScreen && !params.has('quality') &&
+        sceneProfile.quick_count && sceneProfile.quick_sha256 && !gallery.has(sceneProfile);
+    if (demo && !sceneProfile.mobile && sceneProfile.model_sha256)
+        url.searchParams.set('v',sceneProfile.model_sha256);
+    const req=useGallery ? null : await fetch(url,{headers:sceneProfile?.headers,redirect:sceneProfile?"error":"follow",mode:"cors",credentials:"same-origin",cache:!sceneProfile?"default":!demo?"no-store":url.searchParams.has('v')?"force-cache":"default"});
+    if(diagnostics){if(req)diagnostics.response(req);diagnostics.cache({hit:Boolean(useGallery && gallery.has(sceneProfile)),validatedOnline:Boolean(sceneProfile&&!demo)});}
     if(req && req.status!==200)throw new Error(req.status+" Unable to load model");
 
     const rowLength = 3 * 4 + 3 * 4 + 4 + 4;
     const reader = sceneProfile ? null : req.body.getReader();
-    let contentLength = parseInt(req.headers.get("content-length") || "0", 10);
+    let contentLength = parseInt(req?.headers.get("content-length") || "0", 10);
     let splatData = new Uint8Array(0);
 
     const downsample =
@@ -3359,6 +3371,7 @@ async function main() {
     );
     const staticSortQueue=window.StaticSortScheduler.create(message=>worker.postMessage(message));
     let precisionSortReady=false;
+    let replacingPreview=false;
     let drawnView = null;
     let drawnWidth, drawnHeight;
     window.addEventListener("resize", () => { drawnView = null; });
@@ -3926,7 +3939,7 @@ async function main() {
             precisionActive=Boolean(e.data.staticScene && e.data.precisionScene);
             gl.uniform1i(u_staticPrecision(),precisionActive?1:0);
             if(!precisionActive && precisionTarget){precisionTarget.dispose();precisionTarget=null;window.__precisionTarget=null;}
-            showProgress(98, progressText.prepare);
+            if(!sceneReady) showProgress(98, progressText.prepare);
             const { texdata, texwidth, texheight } = e.data;
             console.log("Received main texture data:", texwidth, "x", texheight);
             gl.activeTexture(gl.TEXTURE0);
@@ -4065,6 +4078,11 @@ async function main() {
             }
             drawnView = null;
             vertexCount = e.data.vertexCount;
+            if (replacingPreview) {
+                replacingPreview=false;
+                document.getElementById("gallery-upgrade")?.remove();
+                document.body.dataset.galleryQuality='mobile';
+            }
             // A reused order carries the count of the last commit, because it
             // deliberately sends no index buffer.
             drawCount = Number.isFinite(e.data.drawCount)
@@ -4649,6 +4667,12 @@ async function main() {
         // reaches this point is affine, so that one row is the whole depth axis.
         const sortView={view:viewProj,focal:renderFocalPixels,viewDepthRow:[actualViewMatrix[2],actualViewMatrix[6],actualViewMatrix[10],actualViewMatrix[14]]};
         if(sceneProfile){if(precisionSortReady)staticSortQueue.submit(sortView);}else worker.postMessage(sortView);
+        // Retain the last composited preview until both the replacement
+        // textures and their sorted index buffer belong to the new generation.
+        if(replacingPreview){
+            if(!viewerDisposed)animationRequest=requestAnimationFrame(frame);
+            return;
+        }
 
         // Keep the composited frame while the camera and sorted indices are unchanged.
         if (sceneProfile && drawCount && drawnView && drawnWidth === gl.drawingBufferWidth &&
@@ -4682,7 +4706,15 @@ async function main() {
 
             gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, 4, drawCount);
             if(precisionActive && precisionTarget)precisionTarget.end();
-            if(sceneProfile&&!sceneReady){sceneReady=true;if(progressLabel)progressLabel.textContent="加载完成";hideProgress();}
+            if(sceneProfile&&!sceneReady){
+                sceneReady=true;
+                if(progressLabel)progressLabel.textContent="加载完成";
+                hideProgress();
+                if(useGallery){
+                    document.body.dataset.galleryQuality=preview?'preview':'mobile';
+                    if(preview) refineGallery();
+                }
+            }
             if(diagnostics) diagnostics.draw(gl,now,drawCount,vertexCount);
 
             if (debugWebGL) {
@@ -4834,7 +4866,61 @@ async function main() {
     let stopLoading = false;
     const chunks = []; 
 
-    if(sceneProfile){
+    // A transferable buffer is detached on postMessage. Keep the original
+    // bytes in the gallery and give each new renderer its own copy.
+    async function galleryBytes(quick,report) {
+        const task=gallery.request(sceneProfile,quick);
+        const timer=setInterval(()=>{if(task.progress)report(task.progress);},200);
+        try {
+            const loaded=await task.promise;
+            if(viewerDisposed)throw Error('已离开场景');
+            const packed=quick||sceneProfile.packed_sha256;
+            return {...loaded,bytes:packed?gallery.unpack(loaded.bytes,!quick):loaded.bytes.slice()};
+        } finally {clearInterval(timer);}
+    }
+
+    async function refineGallery() {
+        const label=document.createElement('button');
+        label.id='gallery-upgrade';
+        label.type='button';
+        document.body.append(label);
+        const generation=modelGeneration;
+        async function load(){
+            label.disabled=true;
+            label.textContent='可拖动预览 · 正在加载细节';
+            try {
+                const {bytes}=await galleryBytes(false,p=>{
+                    label.textContent='可拖动预览 · 细节 '+Math.floor(100*p.received/p.total)+'%';
+                });
+                if(viewerDisposed || generation!==modelGeneration)return;
+                replacingPreview=true;
+                precisionSortReady=false;
+                staticSortQueue.reset();
+                worker.postMessage({resetScene:true,sceneGeneration:++modelGeneration});
+                worker.postMessage({ply:bytes.buffer,sceneGeneration:modelGeneration,mobilePreview:true,
+                    expectedCount:sceneProfile.gaussian_count,rendererProfile:sceneProfile.renderer_profile},[bytes.buffer]);
+            } catch {
+                label.disabled=false;
+                label.textContent='保留预览 · 重试加载细节';
+            }
+        }
+        label.onclick=load;
+        if(navigator.connection?.saveData) label.textContent='省流预览 · 加载细节';
+        else await load();
+    }
+
+    if(useGallery){
+        const report=p=>showProgress(p.received/p.total*100,window.StaticModelLoader.label(p));
+        let loaded;
+        try {loaded=await galleryBytes(preview,report);}
+        catch(error){
+            if(!preview || viewerDisposed)throw error;
+            preview=false;
+            loaded=await galleryBytes(false,report);
+        }
+        splatData=loaded.bytes;bytesRead=splatData.length;
+        if(diagnostics)diagnostics.transfer(loaded.info);
+    }else if(sceneProfile){
         const loaded=await window.StaticModelLoader.read(req,{expectedBytes:sceneProfile.model_bytes,fetchRange:(offset,revision)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{...sceneProfile.headers,Range:"bytes="+offset+"-","If-Range":revision},signal:AbortSignal.timeout(20000)}),onProgress:p=>{
             showProgress(p.total?p.received/p.total*100:0,window.StaticModelLoader.label(p));
         }});
@@ -4853,7 +4939,7 @@ async function main() {
     // Now post the completely assembled buffer
     if (sceneProfile?.mobile || isPly(splatData)) {
         const payload=splatData.buffer;
-        worker.postMessage({ply:payload,mobilePreview:!!sceneProfile?.mobile,save:false,diagnostics:Boolean(diagnostics),expectedCount:sceneProfile?.gaussian_count,pointBudget:sceneProfile?.point_budget??1000000,rendererProfile:sceneProfile?.renderer_profile??"baseline"},[payload]);
+        worker.postMessage({ply:payload,mobilePreview:!!sceneProfile?.mobile,save:false,diagnostics:Boolean(diagnostics),expectedCount:preview?sceneProfile.quick_count:sceneProfile?.gaussian_count,pointBudget:sceneProfile?.point_budget??1000000,rendererProfile:sceneProfile?.renderer_profile??"baseline"},[payload]);
         splatData=new Uint8Array(0);
     } else {
         const payload = await loadPatches(splatData);

@@ -1,1 +1,16 @@
-{"kind": "static", "backend": "InfiniSplat v1 RGB", "model_bytes": 82822235, "gaussian_count": 1478962, "model_sha256": "9866a8b40d7974c7e91db771e80930ab6daa4fb902b63641f80061c9d9c405e5", "scene_id": "courtyard", "width": 1536, "height": 1024, "mobile_count": 420000}
+{
+  "kind": "static",
+  "backend": "InfiniSplat v1 RGB",
+  "model_bytes": 82822235,
+  "gaussian_count": 1478962,
+  "model_sha256": "9866a8b40d7974c7e91db771e80930ab6daa4fb902b63641f80061c9d9c405e5",
+  "scene_id": "courtyard",
+  "width": 1536,
+  "height": 1024,
+  "mobile_count": 420000,
+  "quick_count": 32768,
+  "quick_sha256": "fe75a3eae62d06a66cb7b82fe0da95ab9a0214d7420b462f71b33976598beb97",
+  "mobile_sha256": "b2a4feead4b563e2e13b41053bb8cba65eb86ddb68dd0c6bc50cda20b0c33e55",
+  "packed_sha256": "2eacb78a9e620dbfa804ff1c38ce4637cb765ebd8fb5ff8bfa7bbaa2615f1377",
+  "packed_bytes": 7140048
+}

@@ -265,7 +265,8 @@ const updateSize = () => {
   const scene = scenes[selected];
   if (!scene || selected === 'coffee') return;
   const fast = scene.mobile_count && small.matches;
-  const size = fast ? scene.mobile_count * 32 : scene.model_bytes;
+  const size = (fast || scene.format==='splat') && scene.packed_bytes ? scene.packed_bytes :
+    fast ? scene.mobile_count * 32 : scene.model_bytes;
   $('size').previousElementSibling.textContent = fast ? '轻量预览' : '完整模型';
   $('size').textContent = (size / 1048576).toFixed(1)+' MiB';
 };
@@ -323,6 +324,13 @@ function selectScene(id, start = false) {
   stage.classList.toggle('playing', start);
   frame.hidden = !start;
   if (start) {
+    // Start the tiny interactive model alongside the viewer scripts. The
+    // iframe joins the same request once the renderer has initialized.
+    if (isStatic && small.matches && scene.quick_sha256 && window.GalleryModels) {
+      const demo = {...scene, publicDemo:true, mobile:true,
+                    gaussian_count:scene.mobile_count || scene.gaussian_count};
+      if (!GalleryModels.has(demo)) GalleryModels.request(demo,true).promise.catch(()=>{});
+    }
     frame.src = scene.url;
     showStage();
   } else {
@@ -367,12 +375,12 @@ async function loadExample(entry) {
   const {id, type} = entry;
   if (type === 'multiview') return {...entry, kind:'dynamic', cover:'./demo/coffee.jpg', url:viewerUrl};
   const base = './demo/scenes/' + id;
-  const response = await fetch(base+'/manifest.json');
+  const response = await fetch(base+'/manifest.json?v=gallery1');
   if (!response.ok) throw Error('无法读取场景 ' + id);
   const m = await response.json();
   const clip = type === 'clip';
   if (m.scene_id !== id || m.kind !== (clip ? 'dynamic' : 'static')) throw Error('无效场景 ' + id);
-  const url = viewerUrl + (clip ? '?clip=' : '?kind=static&scene=') + id;
+  const url = viewerUrl + (clip ? '?clip=' : '?v=gallery1&kind=static&scene=') + id;
   const rendered = m.format === 'splat';
   const cover = base + '/' + (entry.cover || (clip || rendered ? 'cover.jpg' : 'cover.png'));
   const preview = api ? base + '/preview.jpg' : cover;

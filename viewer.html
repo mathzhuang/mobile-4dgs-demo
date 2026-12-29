@@ -10,6 +10,10 @@
   <link rel="stylesheet" href="./viewer/render_shared/viewer.css">
   <link rel="stylesheet" href="./viewer/camera-controls.css?v=studio-2">
   <style>
+    #gallery-upgrade {position:fixed;z-index:218;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #ffffff26;background:#101512d9;color:#b4ffeb;padding:10px 14px;border-radius:20px;white-space:nowrap;font:12px system-ui;cursor:pointer}
+    #gallery-upgrade:disabled {pointer-events:none;opacity:1;color:white}
+    body[data-gallery-quality=preview][data-rotate]::after {display:none}
+    @media(max-width:550px),(max-height:480px){#gallery-upgrade{bottom:auto;top:max(10px,env(safe-area-inset-top));left:10px;transform:none;max-width:calc(100vw - 160px);padding:12px 9px;white-space:normal;border-radius:12px}}
     body { background: #0d110f; font-family: 'DM Sans', 'Segoe UI', sans-serif; text-shadow: none; }
     #info { top: 17px; left: 18px; }
     #info h3 { font-size: 0; }
@@ -70,13 +74,14 @@
   </script>
   <script src="./viewer/cos-transfer.js?v=3" defer></script>
   <script src="./viewer/model-loader.js?v=cos1" defer></script>
+  <script src="./viewer/gallery-models.js?v=1" defer></script>
   <script src="./viewer/static-sort-scheduler.js?v=performance-final-20261209" defer></script>
   <script src="./demo/scenes.js?v=4" defer></script>
-  <script src="./viewer/scene-profile.js?v=cos2" defer></script>
+  <script src="./viewer/scene-profile.js?v=gallery1" defer></script>
   <script src="./viewer/static-float-target.js" defer></script>
   <script src="./viewer/camera-controls.js?v=studio-2" defer></script>
   <script src="./viewer/viewer-diagnostics.js?v=performance-final-20261209" defer></script>
-  <script src="./viewer/render_shared/main.js?v=orbit2" defer></script>
+  <script src="./viewer/render_shared/main.js?v=gallery1" defer></script>
 </head>
 <body></body>
 </html>
