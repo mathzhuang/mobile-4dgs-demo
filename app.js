@@ -6,7 +6,6 @@ const galleryOnly = hosted && !api;
 const needsInvite = api && !window.CosTransfer.connect(api,location.hash);
 let directUpload = false;
 if (api) {
-  document.querySelector('[data-kind="video"]').hidden = true;
   // A team invite uses a fragment so the secret is absent from HTTP URLs.
   const invite = new URLSearchParams(location.hash.slice(1)).get('join');
   if (invite !== null) history.replaceState(null, '', location.pathname + location.search);
@@ -52,11 +51,19 @@ function update() {
   const ready = service.capabilities?.[kind]?.ready;
   const orbit = kind === 'static_video';
   const demo = kind === 'video' && service.mode === 'demo';
+  const limits = service.capabilities?.[kind];
+  document.querySelector('.drop-note').textContent = image ? 'JPG、PNG · 20 MB 以内' :
+    'MP4、MOV、WebM · 最长 ' + (limits?.max_seconds ?? 10) + ' 秒 · ' +
+    Math.floor((limits?.max_bytes ?? (api ? 90 : 200)*1048576)/1048576) + ' MB';
   if (needsInvite) {
     $('backend-status').textContent = '在线浏览';
     $('key-field').hidden = true;
-    $('upload-form').hidden = true;
-    $('backend-note').textContent = '请用手机扫描团队二维码，或打开团队专用链接，即可拍照或上传环拍视频。';
+    document.querySelector('.dropzone').hidden = $('capture-label').hidden = true;
+    $('submit-job').disabled = true;
+    $('submit-job').textContent = '请用团队链接开启重建';
+    $('backend-note').textContent = (image ? '单图重建使用一张照片。' : orbit ?
+      '静物环拍需要绕着静止物体拍摄。' : '动态 4DGS 可重建运动中的主体，建议拍摄 2–5 秒。') +
+      '扫描团队二维码或打开专用链接，即可拍摄或上传。';
     return;
   }
 
@@ -65,14 +72,13 @@ function update() {
   $('submit-job').disabled = running || busy || !ready || !selectedFile();
   $('submit-job').textContent = running ? '重建中…' : !ready ? (image ? '等待重建服务' : '视频重建未开启') : busy ? '上传中…' :
     image ? '开始单图重建' : orbit ? '开始静态 3DGS 重建' : demo ? '运行视频演示' : '开始 4DGS 重建';
-  $('backend-note').textContent = image ?
+  $('backend-note').textContent = service.mode === 'offline' ?
+    '暂时连不上重建服务，正在自动重连。可尝试切换网络。' : image ?
     ready ? service.capabilities.static.engine + ' · 单张照片重建，支持下载完整 PLY。' : '单图重建服务尚未就绪。' :
     orbit ? (ready ? '保持物体静止，用手机主摄沿弧线缓慢绕拍，让物体保持在画面中央。保持焦距和光线稳定，背景有纹理更易对齐。' : '静物环拍需要启用多视角重建服务。') :
     demo ? '演示任务返回 Coffee Martini 样例。' :
-    !ready ? '视频重建服务尚未就绪。' : service.capabilities.video.monocular ?
-    (service.capabilities.video.device === 'cuda' ?
-      'GPU 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。' :
-      '单目 4DGS · 建议上传 2–5 秒的连续镜头，保持相机平稳。重建后可在拍摄视角附近拖动查看。') : '视频上传后由 GPU 服务处理。';
+    !ready ? '动态 4DGS 服务尚未就绪。' :
+    '保持手机平稳，拍摄运动中的主体，建议连续录制 2–5 秒。重建后可播放、拖动时间轴和调整视角。';
 }
 async function check() {
   if (needsInvite) { update(); return; }
@@ -87,7 +93,7 @@ async function check() {
     service = api ? {mode:'offline'} : {};
     if (e.message?.includes('团队邀请已过期')) message(e.message,'error');
   }
-  if (initial && !selectedFile() && !running && !service.capabilities?.static?.ready) {
+  if (initial && kind === 'static' && !selectedFile() && !running && !service.capabilities?.static?.ready) {
     const available = ['video', 'static_video'].find(key => service.capabilities?.[key]?.ready);
     if (available) document.querySelector('[data-kind="' + available + '"]').click();
   }
@@ -99,7 +105,7 @@ $('capture').onchange = $('video').onchange = event => {
   $(other).value = '';
   const file = selectedFile();
   document.querySelector('.drop-title').textContent = file ? '重新选择' : kind === 'static' ? '选择照片' :
-    kind === 'static_video' ? '选择环拍视频' : '选择场景视频';
+    kind === 'static_video' ? '选择环拍视频' : '选择动态视频';
   if (!running) message('');
   if (photoURL) URL.revokeObjectURL(photoURL);
   $('photo').hidden = !(kind === 'static' && file);
@@ -118,12 +124,8 @@ modes.forEach(b => b.onclick = () => {
   modes.forEach(el => el.setAttribute('aria-pressed', el === b));
   const image = kind === 'static';
 
-  const limits = service.capabilities?.[kind];
-  document.querySelector('.drop-note').textContent = image ? 'JPG、PNG · 20 MB 以内' :
-    'MP4、MOV、WebM · 最长 ' + (limits?.max_seconds ?? 10) + ' 秒 · ' + Math.floor((limits?.max_bytes ?? 209715200)/1048576) + ' MB';
   $('video').accept = image ? 'image/jpeg,image/png' : 'video/mp4,video/quicktime,video/webm,video/x-matroska';
-  $('capture-label').hidden = kind === 'video';
-  $('capture-action').textContent = image ? '直接拍照' : '直接录制环拍视频';
+  $('capture-action').textContent = image ? '直接拍照' : kind === 'video' ? '直接录制动态视频' : '直接录制环拍视频';
   $('capture').accept = image ? 'image/jpeg,image/png' : 'video/*';
   $('video').value = '';
   $('video').onchange();
@@ -175,6 +177,7 @@ $('upload-form').onsubmit = async event => {
   finally { busy = false; update(); }
 };
 function request(j,path='',method='GET') {
+  if (method === 'GET') return window.CosTransfer.readGateway(api+'/api/jobs/'+j.job_id+path,{'X-Job-Token':j.token},12000);
   return window.CosTransfer.gateway(api+'/api/jobs/'+j.job_id+path,{method,redirect:'error',headers:{'X-Job-Token':j.token},cache:'no-store'});
 }
 async function poll() {
@@ -209,9 +212,9 @@ async function poll() {
     $('download').hidden = !done || !staticResult;
     $('job-result').hidden = !done;
     if(done) {
-      const url = name => '/api/jobs/'+j.job_id+'/artifacts/'+name+'?token='+encodeURIComponent(j.token);
-      $('job-result').href = viewerUrl + '?' + new URLSearchParams(staticResult ?
-        {kind:'static',job:j.job_id} : {url:url('model.comp'),cameraUrl:url('camera.json')});
+      $('job-result').href = viewerUrl + '?' + new URLSearchParams({
+        kind:staticResult ? 'static' : 'dynamic', job:j.job_id
+      });
       message(staticResult ? '模型已就绪，关闭标签页前请保存结果。' :
         service.mode==='demo' ? '演示完成，返回 Coffee Martini 示例。' : '视频重建完成。','success');
     } else if(terminal) message(data.error || states[data.status], 'error');

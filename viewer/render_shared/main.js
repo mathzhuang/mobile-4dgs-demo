@@ -3117,7 +3117,10 @@ async function main() {
     showProgress(0);
     const params = new URLSearchParams(location.search);
     const viewerConfig = window.FLUX_GS_CONFIG || {};
-    sceneProfile=await StaticSceneProfile.resolve(params);
+    const dynamicJob = params.get('kind') === 'dynamic' && params.has('job')
+        ? await StaticSceneProfile.dynamic(params) : null;
+    sceneProfile = dynamicJob ? null : await StaticSceneProfile.resolve(params);
+    const source = dynamicJob || sceneProfile;
     const clip = params.get('clip');
     const example = window.demoScenes.find(entry => entry.type === 'clip' && entry.id === clip);
     if (clip !== null) {
@@ -3225,7 +3228,7 @@ async function main() {
     const modelBaseUrl =
         viewerConfig.modelBaseUrl ||
         "https://huggingface.co/datasets/mobile-gs2/Mobile-4DGS/resolve/main/";
-    const configuredCameraUrl = sceneProfile?.camera_url ?? params.get("cameraUrl") ?? viewerConfig.cameraUrl;
+    const configuredCameraUrl = source?.camera_url ?? params.get("cameraUrl") ?? viewerConfig.cameraUrl;
     const isCameraList = (candidate) =>
         Array.isArray(candidate) && candidate.length > 0 && candidate.every((entry) =>
             entry && Array.isArray(entry.position) && entry.position.length === 3 &&
@@ -3265,7 +3268,7 @@ async function main() {
     if (configuredCameraUrl) {
         const cameraResponse = await fetch(new URL(configuredCameraUrl, location.href), {
             mode: "cors",
-            headers:sceneProfile?.headers, redirect:sceneProfile?"error":"follow", credentials: "same-origin",
+            headers:source?.headers, redirect:source?"error":"follow", credentials: "same-origin",
         });
         if (!cameraResponse.ok) {
             throw new Error(`${cameraResponse.status} Unable to load camera data`);
@@ -3311,7 +3314,7 @@ async function main() {
     }
     const defaultModel = viewerConfig.defaultModel || "garden.json";
     const url = new URL(
-        sceneProfile?.model_url ?? (params.get("url") || defaultModel),
+        source?.model_url ?? (params.get("url") || defaultModel),
         modelBaseUrl,
         // "comp.json",
         // location.href,
@@ -3344,12 +3347,12 @@ async function main() {
         sceneProfile.quick_count && sceneProfile.quick_sha256 && !gallery.has(sceneProfile);
     if (demo && !sceneProfile.mobile && sceneProfile.model_sha256)
         url.searchParams.set('v',sceneProfile.model_sha256);
-    const req=useGallery ? null : await fetch(url,{headers:sceneProfile?.headers,redirect:sceneProfile?"error":"follow",mode:"cors",credentials:"same-origin",cache:!sceneProfile?"default":!demo?"no-store":url.searchParams.has('v')?"force-cache":"default"});
+    const req=useGallery ? null : await fetch(url,{headers:source?.headers,redirect:source?"error":"follow",mode:"cors",credentials:"same-origin",cache:!source?"default":!demo?"no-store":url.searchParams.has('v')?"force-cache":"default"});
     if(diagnostics){if(req)diagnostics.response(req);diagnostics.cache({hit:Boolean(useGallery && gallery.has(sceneProfile)),validatedOnline:Boolean(sceneProfile&&!demo)});}
     if(req && req.status!==200)throw new Error(req.status+" Unable to load model");
 
     const rowLength = 3 * 4 + 3 * 4 + 4 + 4;
-    const reader = sceneProfile ? null : req.body.getReader();
+    const reader = source ? null : req.body.getReader();
     let contentLength = parseInt(req?.headers.get("content-length") || "0", 10);
     let splatData = new Uint8Array(0);
 
@@ -4920,8 +4923,8 @@ async function main() {
         }
         splatData=loaded.bytes;bytesRead=splatData.length;
         if(diagnostics)diagnostics.transfer(loaded.info);
-    }else if(sceneProfile){
-        const loaded=await window.StaticModelLoader.read(req,{expectedBytes:sceneProfile.model_bytes,fetchRange:(offset,revision)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{...sceneProfile.headers,Range:"bytes="+offset+"-","If-Range":revision},signal:AbortSignal.timeout(20000)}),onProgress:p=>{
+    }else if(source){
+        const loaded=await window.StaticModelLoader.read(req,{expectedBytes:source.model_bytes,fetchRange:(offset,revision)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{...source.headers,Range:"bytes="+offset+"-","If-Range":revision},signal:AbortSignal.timeout(20000)}),onProgress:p=>{
             showProgress(p.total?p.received/p.total*100:0,window.StaticModelLoader.label(p));
         }});
         splatData=loaded.bytes;bytesRead=splatData.length;

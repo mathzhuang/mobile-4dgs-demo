@@ -9,6 +9,10 @@ window.StaticSceneProfile = {
             return this.load('./demo/scenes/' + scene, scene, {}, entry);
         }
         if (!id) return null;
+        const {base,headers} = this.jobAccess(id);
+        return this.load(base, id, headers, false);
+    },
+    jobAccess(id) {
         const api = document.documentElement.dataset.api || '';
         if (!api && document.documentElement.hasAttribute('data-gallery')) throw Error('请在重建服务中打开任务');
         if (!/^[a-f0-9]{32}$/.test(id)) throw Error('无效任务编号');
@@ -17,7 +21,24 @@ window.StaticSceneProfile = {
         const token = sessionStorage.getItem('infini:' + id) || (job?.job_id === id && job.token);
         if (!token) throw Error('请从上传文件的标签页打开结果');
         const headers = {'X-Job-Token': token};
-        return this.load(api + '/api/jobs/' + id, id, headers, false);
+        return {base:api + '/api/jobs/' + id, headers, api};
+    },
+    async dynamic(params) {
+        if (['clip','scene','url','cameraUrl','navigationUrl'].some(key => params.has(key)))
+            throw Error('动态任务不能指定其他场景或资源地址');
+        const id = params.get('job');
+        const {base,headers,api} = this.jobAccess(id);
+        const transfer = window.CosTransfer;
+        const response = await transfer.readGateway(base+'/result',headers);
+        if (!response.ok) throw Error('动态任务不可用，请返回首页刷新');
+        const m = await response.json();
+        if (m.job_id !== id || m.model_path !== 'artifacts/model.comp' ||
+            m.camera_path !== 'artifacts/camera.json' || !Number.isSafeInteger(m.model_bytes) || m.model_bytes < 8)
+            throw Error('无效的动态重建结果');
+        if (transfer.rotating(api) && m.cos_origin !== api) throw Error('云存储地址不匹配');
+        const files = m.cos_origin ? await transfer.delivery(base,id,headers,m.cos_origin,'model.comp') :
+            {headers,model_url:base+'/artifacts/model.comp',camera_url:base+'/artifacts/camera.json'};
+        return {...files,model_bytes:m.model_bytes};
     },
     async load(base, id, headers, demo) {
         const response = demo ? await fetch(base+'/manifest.json?v=gallery1', {headers, redirect:'error'}) :

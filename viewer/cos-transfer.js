@@ -60,9 +60,21 @@ window.CosTransfer = (() => {
   async function upload(api, origin, key, kind, file, message) {
     const post = (path,fields) => gateway(api+'/api/transfers'+path, {
       method:'POST', body:new URLSearchParams(fields), redirect:'error',
-      headers:{'X-Studio-Key':key}, cache:'no-store'
+      headers:{'X-Studio-Key':key}, cache:'no-store', signal:AbortSignal.timeout(path ? 150000 : 15000)
     });
-    const prep = await post('',{kind,size:String(file.size)});
+    // A lost reservation expires without a job. Never repeat a commit automatically.
+    let prep;
+    for (let attempt=0;attempt<2;attempt++) {
+      try {
+        prep = await post('',{kind,size:String(file.size)});
+        break;
+      } catch (error) {
+        if (!['TypeError','TimeoutError'].includes(error.name)) throw error;
+        if (attempt) throw Error('暂时连不上重建服务，文件尚未上传。请稍后再试或切换网络。');
+        message('重建服务连接中断，正在重新申请上传凭证…');
+        await new Promise(resolve => setTimeout(resolve,1000));
+      }
+    }
     if (!prep.ok) return prep;
     const {ticket,url} = await prep.json();
     if (!/^[0-9a-f]{48}$/.test(ticket)) throw Error('无效上传凭证');
@@ -81,7 +93,12 @@ window.CosTransfer = (() => {
     }
     if (!put?.ok) throw Error('云存储上传失败，请重新选择文件或稍后再试');
     message('上传完成，重建服务正在校验文件…');
-    return post('/commit',{ticket});
+    try {
+      return await post('/commit',{ticket});
+    } catch (error) {
+      if (!['TypeError','TimeoutError'].includes(error.name)) throw error;
+      throw Error('文件已上传，但未收到任务确认。请勿连续提交，请先检查网络。');
+    }
   }
   async function delivery(base,id,headers,origin,name) {
     const res=await readGateway(base+'/delivery/'+name,headers);
